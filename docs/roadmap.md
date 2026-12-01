@@ -10,13 +10,13 @@ MCP is the only point of contact between the LLM and the database. No agent gets
 
 The application server stays unauthenticated. No API keys, `authctl`, OAuth, sessions or credential store will be implemented. The CLI is not an agent interface: if it is ever needed, it will only be a local debug adapter.
 
-## Deployment decision — Path A (locked)
+## Deployment decision — Path B: Caddy at the edge (locked, revised)
 
-The deployment path is **Cloudflare at the edge, Python at the origin**: a single Linux host (Debian, EU provider chosen by the user) runs the existing Docker image with Compose (`offerte-mcp` long-running, `offerte-etl` one-shot), and Cloudflare provides only the public edge (Tunnel ingress, TLS, DDoS/WAF, per-IP rate limiting). The SQLite file on the host volume is the canonical database artifact; the ETL and MCP server stay pure Python and provider-agnostic (environment variables + filesystem layout only).
+The deployment path is **Caddy at the edge, Python at the origin**: a single Linux host (Netcup, Debian 13) runs the existing Docker image with Compose (`offerte-mcp` long-running, `offerte-etl` one-shot) plus a Caddy Compose service (`deploy/compose.prod.yml`) that terminates public TLS, rate-limits `/mcp` per IP and proxies only that path. This replaces the previously locked Cloudflare Tunnel path: the user's domain (`energia.firewrks.net`) is not on Cloudflare, and a named Tunnel would require moving its DNS there. The SQLite file on the host volume is the canonical database artifact; the ETL and MCP server stay pure Python and provider-agnostic (environment variables + filesystem layout only).
 
 Explicitly **not** Path A, and out of scope for these objectives: Cloudflare Workers (Python or TypeScript) as the MCP runtime, D1 / Durable Objects / R2 as the serving database, and any TypeScript rewrite of the query/calculation logic. Worker CPU/memory/startup limits and the absence of a filesystem/`sqlite3` in that runtime do not fit the 22 MB XML ETL or the file-based SQLite design; D1/DO would only ever be derived projections of the SQLite artifact. The portability boundary is therefore kept minimal on purpose: no Repository/publisher abstractions, no provider SDKs in `etl/` or `offerte/` — a future migration, if ever needed, starts from the SQLite artifact + `etl/schema.sql`.
 
-Current state: the target host is **not yet provisioned**, and **no own domain is configured on Cloudflare yet**. Objectives 1–2 therefore use the Cloudflare default temporary URL (`*.trycloudflare.com`) for debugging only. A named Tunnel on an own domain is a production task (Objective 3), not a prerequisite for debugging.
+Current state: the target host (Netcup, Debian 13, user `elf`) is provisioned for the production deployment on `energia.firewrks.net` (A and AAAA records already set). The earlier temporary-Tunnel trial phases are superseded by the Caddy production deployment; they remain documented only as a local debugging option.
 
 Parameters CSV (v1 decision): the current snapshot `docs/PO_Parametri_Mercato_Libero_E_20261014.csv` is mounted into the ETL job and **updated manually** (replace the file, keep the `PO_Parametri_..._AAAAMMGG.csv` name, rerun the ETL). Automatic parameter download is deferred to the production objective.
 
@@ -72,9 +72,9 @@ From a clean external client, the debugging endpoint answers `/healthz` (200), l
 
 Only after Objective 2. Each item is introduced separately and verified.
 
-- own domain on Cloudflare + named Tunnel (`cloudflared` as a Compose service) → `mcp.<domain>`; origin reachable only through the Tunnel;
-- per-IP rate limiting on `/mcp` at the Cloudflare edge (plus default WAF);
-- daily offers/parameters + monthly PUN scheduling via host systemd timers running the `offerte-etl` Compose profile (ETL lock and atomic swap already in code);
+- Caddy as a Compose service (`deploy/compose.prod.yml`) on `energia.firewrks.net` with Let's Encrypt TLS; origin reachable only through Caddy on `/mcp`, MCP port on host loopback only;
+- per-IP rate limiting on `/mcp` in Caddy;
+- daily offers/parameters scheduling via a host systemd timer running the `offerte-etl` Compose profile (ETL lock and atomic swap already in code); monthly PUN scheduling is deferred by user decision;
 - **automatic parameter CSV download**, replacing the manually mounted snapshot (manual replacement remains the fallback until this lands);
 - host bootstrap idempotency, backup/restore/rollback (active + previous DB, config; raw files are not a functional requirement), clean-machine restore test;
 - operations runbook, basic monitoring/observability criteria, release management;
@@ -108,8 +108,8 @@ No behaviour change; one refactor at a time, each verified with `just check` and
 - free SQL, code or commands executed through MCP;
 - total cost with regulated components (phase B);
 - daily PUN from the GME;
-- Kubernetes, database servers, Redis, queues, local reverse proxy and separate metrics/alerting stacks;
-- Cloudflare Workers/D1/Durable Objects/R2 as runtime or database, TypeScript rewrite, Manufact Cloud as the initial deployment, and provider-abstraction layers (Repository/publisher/manifest) — see the Path A decision above;
+- Kubernetes, database servers, Redis, queues and separate metrics/alerting stacks;
+- Cloudflare Workers/D1/Durable Objects/R2 as runtime or database, TypeScript rewrite, Manufact Cloud as the initial deployment, and provider-abstraction layers (Repository/publisher/manifest) — see the Path B decision above;
 - new tools or new calculation formulas before the functional trial.
 
 ## Working rule

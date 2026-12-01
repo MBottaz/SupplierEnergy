@@ -2,9 +2,9 @@
 
 Operational detail for the Docker image, the Compose services and the target VPS. Stable design and data model: `docs/architecture.md`. Current commands and environment variables: `README.md`. The folder `deploy/` holds only the configuration files; this document explains them.
 
-The deployment path is locked as Path A: Cloudflare at the edge, Python at the origin (see `docs/roadmap.md`). A single Debian host (EU provider chosen by the user; not yet provisioned) runs Docker Compose: `offerte-mcp` is long-running, `offerte-etl` is a one-shot batch job launched by an external systemd timer, and `cloudflared` is the only public ingress. The MCP service is intentionally unauthenticated; Cloudflare provides the public edge and per-IP rate limiting. Agents have no shell, filesystem, database or CLI access: MCP is the only agent-facing interface. Kubernetes, MySQL/PostgreSQL, Parquet, Redis and message queues are intentionally deferred. Cloudflare Workers/D1/Durable Objects/R2 are not used as runtime or database (see `docs/architecture.md` §11).
+The deployment path is locked as Path B: Caddy at the edge, Python at the origin (see `docs/roadmap.md`). A single Debian 13 host (Netcup, user `elf`) runs Docker Compose: `offerte-mcp` is long-running, `offerte-etl` is a one-shot batch job launched by an external systemd timer, and Caddy (`deploy/compose.prod.yml`) is the only public ingress. The MCP service is intentionally unauthenticated; Caddy provides public TLS and per-IP rate limiting on `/mcp` only. Agents have no shell, filesystem, database or CLI access: MCP is the only agent-facing interface. Kubernetes, MySQL/PostgreSQL, Parquet, Redis and message queues are intentionally deferred. Cloudflare Workers/D1/Durable Objects/R2 are not used as runtime or database (see `docs/architecture.md` §11).
 
-Two ingress phases: **debugging** (Objectives 1–2 in the roadmap) uses a temporary Tunnel with the Cloudflare default URL (`*.trycloudflare.com`) — no own domain is configured yet, and the endpoint is for debugging only, never for third-party traffic. **Production** (Objective 3) adds an own domain, a named Tunnel and edge rate limiting.
+Production ingress is Caddy on `energia.firewrks.net` (A and AAAA already set). The earlier temporary-Tunnel phases are superseded; `cloudflared --url` remains only a local debugging option on a developer machine, never for third-party traffic.
 
 ## Runtime layout
 
@@ -246,17 +246,17 @@ Two overlapping ETLs must never read and replace the same database. The lock is 
 
 MCP readiness is `python -m offerte.mcp --verifica`: exit 0 if the database is readable read-only, 1 if missing, 2 if unreadable. It never creates an empty database: an uninitialized volume stays a controlled error, not a silently empty database.
 
-## Target host and Cloudflare
+## Target host and Caddy (production)
 
-- A Linux VM (stable Debian) in an EU provider chosen by the user. Automatic security updates, key-based SSH. Kubernetes and other orchestrators are not part of the first phase. The host is not yet provisioned; Objective 2 in `docs/roadmap.md` covers its bootstrap.
-- **Cloudflare in front as a proxy**: DDoS, WAF and per-IP rate limiting. The origin must not be directly reachable (otherwise the protection is bypassed). **Cloudflare Tunnel only** (`cloudflared`): the host opens outbound connections only, no public port, and the MCP server listens on `127.0.0.1` in plain HTTP. No local reverse proxy (Caddy) and no public 443.
-  - Note: MCP calls (dynamic JSON-RPC POSTs) need no caching; Cloudflare's value is in DDoS and abuse mitigation.
-- **Debugging phase (no own domain yet):** a temporary Tunnel (`cloudflared tunnel --url http://127.0.0.1:8000`) with the auto-generated `*.trycloudflare.com` URL. Public and unauthenticated: debugging only, closed when not in use, never for third-party traffic. No `cloudflared` Compose service is needed in this phase; it is run ad hoc on the host.
-- **Production phase (own domain):** a named Tunnel, preferably as a Compose service, with a DNS record (`mcp.<domain>`) and per-IP rate limiting on `/mcp` at the edge. This is Objective 3 in the roadmap; do not add it before the debugging deployment works.
-- Separate system users: `offerte-etl` (writes in `/var/lib/offerte`) and `offerte-mcp` (reads the DB). systemd units with hardening: `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, minimal `ReadWritePaths`, `MemoryMax`.
-- VPS persistence: prefer explicit host directories (`/var/lib/offerte/db`, `/var/lib/offerte/raw`) over opaque Docker volumes, to simplify backup and restore. In both cases the active DB, `.new`, `.prev` and the lock must stay on the same filesystem.
+- Target: Netcup VPS, Debian 13, 2 GB RAM / 2 vCore / 60 GB SSD, user `elf`, domain `energia.firewrks.net` with A and AAAA records already set. Automatic security updates, key-based SSH.
+- **Caddy is the only public ingress** (`deploy/compose.prod.yml` + `deploy/caddy/`): public TLS via Let's Encrypt (HTTP-01, so port 80 must be open), per-IP rate limiting on `/mcp` only, 404 for every other path. The MCP port stays published on host loopback only (`127.0.0.1:8000`); the origin is not directly reachable from the Internet. `admin off` in the Caddyfile matters because Caddy runs with `network_mode: host` (real client IPs for the rate limiter), so its admin API must not sit on loopback.
+- The MCP server additionally enforces DNS-rebinding protection via `OFFERTE_MCP_ALLOWED_HOSTS` (set to the public domain in production; see `offerte/mcp.py:impostazioni_sicurezza_trasporto`). Without it the SDK protects nothing when bound to `0.0.0.0`.
+- Production `.env` (not committed, `chmod 600`): `COMPOSE_FILE=compose.yml:deploy/compose.prod.yml`, `OFFERTE_DOMAIN`, `ACME_EMAIL` (Let's Encrypt contact, not a secret), `OFFERTE_PARAMETRI_NOME`, and `OFFERTE_MCP_ALLOWED_HOSTS=<domain>`.
+- Updates are manual (`git pull`, build, `up -d`); there is deliberately no auto-deploy polling. Monthly PUN scheduling is deferred by user decision; the daily ETL timer covers offers + parameters only.
+- Separate container users already exist in the image: `offerte-etl` (writes in `/var/lib/offerte`) and `offerte-mcp` (reads the DB). systemd units for the ETL timer use hardening: `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, minimal `ReadWritePaths`, `MemoryMax`.
+- VPS persistence: named volumes `offerte-db` / `offerte-raw` by default; host-directory bind mounts (`/var/lib/offerte/db`, `/var/lib/offerte/raw`) via an override are the documented alternative for backup/restore. In both cases the active DB, `.new`, `.prev` and the lock must stay on the same filesystem.
 - Backup: the DB is rebuildable; save at least the configuration and the active/previous database. Raw files are not kept as a functional requirement.
-- `/healthz` is an HTTP route with no authentication and no application data: it returns 200 only when the DB is readable, otherwise 503; it serves Docker, systemd and future managed providers.
+- `/healthz` is an HTTP route with no authentication and no application data: it returns 200 only when the DB is readable, otherwise 503. It is checked on host loopback (or via `docker compose exec`), not through Caddy (which forwards only `/mcp`).
 
 ## Connect an MCP client (trial)
 

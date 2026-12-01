@@ -15,7 +15,7 @@ The users are agents, not people: names, descriptions and output formats are des
 ## 2. Principles
 
 - **Minimalism**: few dependencies, no heavy frameworks, no service that needs continuous maintenance. No provider-abstraction layers (Repository/publisher/manifest) are added for portability: on Path A the only boundaries are environment variables, the Docker image and the filesystem layout, and the SQLite file is the migration artifact.
-- **Portability**: Linux (stable Debian as the target), FreeBSD where possible. The first installation is a VM with Docker Compose; the code must not depend on a specific provider. Deployment path (locked): Cloudflare at the edge, Python at the origin — see §11 and `docs/roadmap.md`; Workers/D1/Durable Objects/R2 are not the runtime or database.
+- **Portability**: Linux (stable Debian as the target), FreeBSD where possible. The first installation is a VM with Docker Compose; the code must not depend on a specific provider. Deployment path (locked, revised by the user): Caddy at the edge, Python at the origin — see §11 and `docs/roadmap.md`; Workers/D1/Durable Objects/R2 are not the runtime or database.
 - **Separation of privileges**: ETL (writes the DB) and interfaces (read it) are distinct processes with distinct users.
 - **The DB is rebuildable** from scratch by downloading the sources again. Raw files are operational staging, not a mandatory historical archive; the DB and schema stay portable as SQLite artifacts.
 - **Do not guess**: track codes and calculation formulas come from the official documentation.
@@ -32,7 +32,7 @@ The users are agents, not people: names, descriptions and output formats are des
                                ├── optional local CLI           → application debugging only
                                └── MCP server on 127.0.0.1       → the only agent access path
                                                               │
-        cloudflared (Tunnel: outbound connection only) ←→ Cloudflare (proxy: DDoS, WAF, per-IP rate limit) ←→ agents
+        Caddy (public TLS, per-IP rate limit, /mcp-only proxy) ←→ agents
 ```
 
 | Component | Does | Does NOT do |
@@ -41,7 +41,7 @@ The users are agents, not people: names, descriptions and output formats are des
 | `offerte` library | typed queries and cost calculation (`calc`, pure functions) | no network access |
 | optional local CLI | debug adapter for library functions | is not an agent interface and is not part of the deployment |
 | MCP server | the only agent access path, exposes functions as read-only tools | does not write the DB, handles no authentication or sessions |
-| Cloudflare + Tunnel | DDoS, WAF, per-IP rate limit, public TLS | does not modify the DB and needs no local reverse proxy |
+| Caddy (Compose service, `deploy/compose.prod.yml`) | public TLS (Let's Encrypt), per-IP rate limit on `/mcp`, 404 for everything else | does not modify the DB; MCP port stays on host loopback |
 
 There is a single non-ETL Python package, `offerte`: the library (queries and calculation) and the MCP server. A local CLI may be added as a debug adapter, but it is not an agent frontend and not a deployment component. Separation of privileges is at the process level, not the namespace level.
 
@@ -139,18 +139,18 @@ Stack: Python, the official `mcp` SDK (FastMCP) with streamable HTTP transport, 
 
 The MCP server is intentionally public and implements no authentication, API key, OAuth, session or credential handling. The private mode uses the same process and the same Compose setup but publishes MCP on loopback only.
 
-When the service is public, `cloudflared` creates the only ingress from the VM and Cloudflare applies per-IP rate limiting, plus TLS and network protections. No application-level rate limiter, Redis or local reverse proxy is added. The server stays stateless; it logs no consumption parameters and no data not needed for diagnosis. `/healthz` requires no authentication and returns only DB readiness.
+When the service is public, Caddy is the only ingress: it terminates public TLS, applies per-IP rate limiting on `/mcp` only, and returns 404 for every other path. No application-level rate limiter or Redis is added. The server stays stateless; it logs no consumption parameters and no data not needed for diagnosis. `/healthz` requires no authentication and returns only DB readiness (reachable directly on host loopback, not through Caddy).
 
-**Path A (locked).** Cloudflare is used only as the public edge (Tunnel, TLS, DDoS/WAF, rate limiting); the ETL, the SQLite file and the Python MCP server all run on the host. Cloudflare Workers (Python or TypeScript), D1, Durable Objects and R2 are not used: Worker CPU/memory/startup limits and the absence of a filesystem/`sqlite3` in that runtime do not fit the ~22 MB XML ETL or the file-based SQLite design, and a Workers/D1/DO database would only be a derived projection of the SQLite artifact. Ingress has two phases (see `docs/deployment.md` and `docs/roadmap.md`): debugging uses a temporary Tunnel with the Cloudflare default `*.trycloudflare.com` URL (no own domain yet, debugging only); production adds an own domain, a named Tunnel and edge rate limiting.
+**Path B — Caddy at the edge (locked, revised).** The user chose Caddy over the previously locked Cloudflare Tunnel path because the domain (`energia.firewrks.net`) is not on Cloudflare and a named Tunnel would require moving its DNS there. Caddy (Compose service in `deploy/compose.prod.yml`, built from `deploy/caddy/`) terminates TLS via Let's Encrypt, rate-limits `/mcp` per IP, and proxies only that path to `127.0.0.1:8000` on the host. The ETL, the SQLite file and the Python MCP server all run on the host unchanged. Cloudflare Workers/D1/Durable Objects/R2 are not used (previous rationale unchanged). The temporary-Tunnel trial described in earlier revisions remains only a local debugging option; production ingress is Caddy on the own subdomain.
 
 ## 12. Security checklist
 
 - Download from allowlist only, HTTPS, size and timeout limits; hardened XML parser.
 - DB swap only after validation; the active DB is never touched on error.
-- Read-only interfaces; no free SQL; inputs with hard limits.
+- Read-only interfaces; no free SQL; inputs with hard limits; queries time-bounded (progress-handler deadline in `offerte.db`).
 - No application authentication; per-IP rate limiting at the gateway and no consumption data in logs.
 - Seller text sanitized and marked as untrusted.
-- Origin unreachable unless through Cloudflare.
+- Origin unreachable unless through Caddy (`/mcp` only; direct `8000` stays bound to host loopback).
 - Errors with no internal detail.
 
 ## 13. Verification

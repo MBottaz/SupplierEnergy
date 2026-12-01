@@ -106,6 +106,7 @@ The runtime defaults are suitable for the deployment volume:
 | `OFFERTE_MCP_PORT` | `8000` | MCP HTTP port; takes precedence over `PORT` |
 | `PORT` | unset | fallback port convention for hosted HTTP platforms |
 | `OFFERTE_MCP_CONSENTI_NON_LOOPBACK` | unset | explicit opt-in to a non-loopback HTTP bind (containers only) |
+| `OFFERTE_MCP_ALLOWED_HOSTS` | unset | comma-separated public hostnames for DNS-rebinding protection (required in production behind Caddy) |
 
 An explicit command-line option takes precedence over its environment variable. `--db` remains supported by the MCP server and by the ETL. The MCP process opens the active database with SQLite `mode=ro` and `PRAGMA query_only=ON`; it never creates a missing database and has no access to the raw directory. The ETL creates and swaps `offerte.db.new` and `offerte.db.prev` in the same configured database directory. Keep that directory on one writable volume for the ETL and a read-only mount for MCP; the raw directory is a separate ETL-only mount.
 
@@ -169,7 +170,7 @@ docker compose stop offerte-mcp     # stop the service, keep the container and t
 docker compose down                 # stop and remove the containers, keep the named volumes
 ```
 
-The full deploy and shut-down runbook for a local machine and for the VPS (build, ETL, verify, Tunnel, update, backup, teardown, host-directory persistence) is in `docs/deployment.md`. The image, the Compose service details, the runtime layout and the lock/readiness behaviour are there too. Deployment follows Path A (Cloudflare at the edge, Python at the origin; see `docs/roadmap.md`): for now there is no own domain, so debugging uses a temporary Cloudflare Tunnel with the default `*.trycloudflare.com` URL and is not for third-party traffic; a named Tunnel on an own domain is the production step.
+The full deploy and shut-down runbook for a local machine and for the VPS (build, ETL, verify, Tunnel, update, backup, teardown, host-directory persistence) is in `docs/deployment.md`. The image, the Compose service details, the runtime layout and the lock/readiness behaviour are there too. Deployment follows Path B (Caddy at the edge, Python at the origin; see `docs/roadmap.md`): Caddy terminates public TLS on the own subdomain (`energia.firewrks.net`), rate-limits `/mcp` per IP and proxies only that path to the loopback MCP port (`deploy/compose.prod.yml`).
 
 ## Documentation
 
