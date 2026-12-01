@@ -144,9 +144,11 @@ def impostazioni_sicurezza_trasporto() -> TransportSecuritySettings | None:
         return None
     loopback_hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
     loopback_origins = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
+    # Host senza porta (443 di default dietro il proxy) e con porta:
+    # la validazione SDK accetta il match esatto oppure il pattern ":*".
     return TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
-        allowed_hosts=[f"{nome}:*" for nome in host] + loopback_hosts,
+        allowed_hosts=[*host, *[f"{nome}:*" for nome in host], *loopback_hosts],
         allowed_origins=[f"https://{nome}" for nome in host] + loopback_origins,
     )
 

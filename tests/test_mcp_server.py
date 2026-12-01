@@ -79,6 +79,7 @@ def test_sicurezza_trasporto_allowlist_da_ambiente(monkeypatch: pytest.MonkeyPat
     impostazioni = impostazioni_sicurezza_trasporto()
     assert impostazioni is not None
     assert impostazioni.enable_dns_rebinding_protection is True
+    assert "energia.firewrks.net" in impostazioni.allowed_hosts
     assert "energia.firewrks.net:*" in impostazioni.allowed_hosts
     assert "127.0.0.1:*" in impostazioni.allowed_hosts
     assert "https://energia.firewrks.net" in impostazioni.allowed_origins
