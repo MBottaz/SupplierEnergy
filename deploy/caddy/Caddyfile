@@ -11,6 +11,8 @@
 }
 
 {$OFFERTE_DOMAIN} {
+	root * /usr/share/caddy
+
 	request_body {
 		max_size 64KB
 	}
@@ -26,6 +28,10 @@
 		reverse_proxy 127.0.0.1:8000 {
 			flush_interval -1
 		}
+	}
+
+	handle / {
+		file_server
 	}
 
 	handle {

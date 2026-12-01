@@ -170,7 +170,7 @@ docker compose stop offerte-mcp     # stop the service, keep the container and t
 docker compose down                 # stop and remove the containers, keep the named volumes
 ```
 
-The full deploy and shut-down runbook for a local machine and for the VPS (build, ETL, verify, Tunnel, update, backup, teardown, host-directory persistence) is in `docs/deployment.md`. The image, the Compose service details, the runtime layout and the lock/readiness behaviour are there too. Deployment follows Path B (Caddy at the edge, Python at the origin; see `docs/roadmap.md`): Caddy terminates public TLS on the own subdomain (`energia.firewrks.net`), rate-limits `/mcp` per IP and proxies only that path to the loopback MCP port (`deploy/compose.prod.yml`).
+The full deploy and shut-down runbook for a local machine and for the VPS (build, ETL, verify, Tunnel, update, backup, teardown, host-directory persistence) is in `docs/deployment.md`. The image, the Compose service details, the runtime layout and the lock/readiness behaviour are there too. Deployment follows Path B (Caddy at the edge, Python at the origin; see `docs/roadmap.md`): Caddy terminates public TLS on the own subdomain (`energia.firewrks.net`), serves the informational homepage from `deploy/caddy/index.html`, rate-limits `/mcp` per IP and proxies that path to the loopback MCP port (`deploy/compose.prod.yml`). Deployments are manual: after pulling changes, rebuild the Caddy image and recreate the services as described in `docs/deployment.md`.
 
 ## Documentation
 
