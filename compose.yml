@@ -18,7 +18,7 @@ x-offerte: &offerte
   image: offerte:local
   read_only: true
   tmpfs:
-    - /tmp
+    - /tmp:size=64m,noexec,nosuid
   cap_drop:
     - ALL
   security_opt:

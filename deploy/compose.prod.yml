@@ -1,0 +1,47 @@
+# Override di produzione: limiti di risorse, /tmp limitato e Caddy come
+# unico ingress pubblico. Vale con COMPOSE_FILE=compose.yml:deploy/compose.prod.yml
+# (in .env, non committato). Vedi docs/deployment.md "Target host and Caddy".
+services:
+  offerte-mcp:
+    init: true
+    mem_limit: 512m
+    cpus: 1.0
+    pids_limit: 128
+    environment:
+      # Allowlist DNS-rebinding: solo il dominio pubblico (più loopback).
+      OFFERTE_MCP_ALLOWED_HOSTS: ${OFFERTE_DOMAIN:?set OFFERTE_DOMAIN in .env}
+
+  offerte-etl:
+    init: true
+    mem_limit: 1g
+    pids_limit: 256
+
+  caddy:
+    build:
+      context: deploy/caddy
+    image: offerte-caddy:local
+    restart: unless-stopped
+    # network_mode host: Caddy vede gli IP reali dei client (rate limit
+    # per-IP) e l'admin API è spenta nel Caddyfile.
+    network_mode: host
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    environment:
+      OFFERTE_DOMAIN: ${OFFERTE_DOMAIN:?set OFFERTE_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      offerte-mcp:
+        condition: service_healthy
+
+volumes:
+  caddy-data:
+  caddy-config:
