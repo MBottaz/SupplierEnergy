@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sqlite3
+import stat
 from pathlib import Path
 
 import pytest
@@ -81,6 +82,9 @@ def test_primo_run_ok(tmp_path: Path) -> None:
     assert _conta(db, "componente") == 4
     assert _conta(db, "condizione") == 1
     assert _conta(db, "parametro") == 6
+    assert stat.S_IMODE(db.stat().st_mode) == 0o640
+    with sqlite3.connect(f"file:{db}?mode=ro", uri=True) as conn:
+        assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
 
     registro = ultimo_run(db)
     assert registro is not None

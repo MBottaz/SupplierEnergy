@@ -23,6 +23,9 @@ def apri_db(percorso: str | Path) -> sqlite3.Connection:
     percorso.parent.mkdir(parents=True, exist_ok=True)
     conn = sqlite3.connect(percorso)
     conn.row_factory = sqlite3.Row
+    # Journal DELETE esplicito: WAL richiederebbe scrittura di -shm/-wal,
+    # incompatibile con il mount :ro di MCP.
+    conn.execute("PRAGMA journal_mode = DELETE")
     conn.execute("PRAGMA foreign_keys = ON")
     applica_schema(conn)
     conn.commit()

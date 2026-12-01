@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Annotated, Any
 
 from mcp.server import MCPServer
+from mcp.server.transport_security import TransportSecuritySettings
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.requests import Request
@@ -48,6 +49,7 @@ HOST_AMMESSI = frozenset({"127.0.0.1", "::1", "localhost"})
 DESCRIZIONE_TOOL = f"""\
 Cerca le offerte di energia elettrica del mercato libero nel database locale
 (aperto in sola lettura). Non calcola costi e non modifica i dati.
+Fonte: Portale Offerte (Acquirente Unico), sezione Open data.
 
 Tutti i filtri sono opzionali e vanno passati dentro `filtri`:
 
@@ -128,6 +130,25 @@ class Filtri(BaseModel):
     limit: Annotated[
         Any, Field(description="Massimo numero di risultati, intero da 1 a 50 (default 20).")
     ] = None
+
+
+def impostazioni_sicurezza_trasporto() -> TransportSecuritySettings | None:
+    """Allowlist DNS-rebinding dal dominio pubblico, se configurata.
+
+    Senza `OFFERTE_MCP_ALLOWED_HOSTS` l'SDK non protegge nulla quando si
+    ascolta su 0.0.0.0 (il default copre solo il loopback): in produzione
+    dietro il reverse proxy va sempre impostata.
+    """
+    host = config.host_ammessi_da_ambiente()
+    if not host:
+        return None
+    loopback_hosts = ["127.0.0.1:*", "localhost:*", "[::1]:*"]
+    loopback_origins = ["http://127.0.0.1:*", "http://localhost:*", "http://[::1]:*"]
+    return TransportSecuritySettings(
+        enable_dns_rebinding_protection=True,
+        allowed_hosts=[f"{nome}:*" for nome in host] + loopback_hosts,
+        allowed_origins=[f"https://{nome}" for nome in host] + loopback_origins,
+    )
 
 
 def percorso_db_da_ambiente() -> Path:
@@ -309,7 +330,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(str(errore), file=sys.stderr)
         return 2
 
-    server.run(transport="streamable-http", host=host, port=argomenti.port)
+    server.run(
+        transport="streamable-http",
+        host=host,
+        port=argomenti.port,
+        transport_security=impostazioni_sicurezza_trasporto(),
+    )
     return 0
 
 

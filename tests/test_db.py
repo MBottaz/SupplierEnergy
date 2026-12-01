@@ -56,6 +56,17 @@ def test_db_invariato_dopo_ricerca_e_errore(tmp_path: Path) -> None:
     assert _sha256(db) == prima
 
 
+def test_query_lunga_interrotta_dal_timeout(tmp_path: Path) -> None:
+    db = crea_db(tmp_path / "offerte.db", [offerta("11111111111", "A1")])
+
+    with pytest.raises(DatabaseNonDisponibile), apri_db(db, timeout_secondi=0.2) as conn:
+        conn.execute(
+            "WITH RECURSIVE lunghissima(x) AS ("
+            " SELECT 1 UNION ALL SELECT x + 1 FROM lunghissima"
+            ") SELECT count(*) FROM lunghissima"
+        ).fetchall()
+
+
 def test_file_inesistente(tmp_path: Path) -> None:
     with pytest.raises(DatabaseNonDisponibile) as errore, apri_db(tmp_path / "manca.db"):
         pass

@@ -47,6 +47,9 @@ LIMIT_DEFAULT = 20
 LIMIT_MASSIMO = 50
 MAX_LUNGHEZZA_FILTRO = 200
 
+#: Fonte obbligatoria del dato (termini Portale Offerte, sezione Open data).
+FONTE_DATO = "Portale Offerte (Acquirente Unico), sezione Open data"
+
 _FUSO = ZoneInfo("Europe/Rome")
 # Etichette dell'interfaccia pubblica, derivate dalle decodifiche ufficiali
 # dell'ETL (`etl/codifiche.py`). Le query continuano a usare i codici del DB.
@@ -388,5 +391,6 @@ def cerca_offerte(conn: sqlite3.Connection, filtri: Mapping[str, object]) -> dic
         "limit": filtri_validati.limit,
         "troncato": troncato,
         "dati_aggiornati_al": _dati_aggiornati_al(conn),
+        "fonte": FONTE_DATO,
         "avvertenze": _avvertenze(filtri_validati),
     }

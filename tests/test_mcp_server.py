@@ -10,9 +10,10 @@ from __future__ import annotations
 import asyncio
 from typing import Any
 
+import pytest
 from mcp import Client
 
-from offerte.mcp import crea_server
+from offerte.mcp import crea_server, impostazioni_sicurezza_trasporto
 
 FILTRI_ATTESI = {
     "fornitore",
@@ -68,5 +69,21 @@ def test_il_server_espone_solo_cerca_offerte() -> None:
             assert "domestico" in descrizione
             assert "altri usi" in descrizione
             assert "variabile" in descrizione
+            assert "Fonte: Portale Offerte" in descrizione
 
     asyncio.run(scenario())
+
+
+def test_sicurezza_trasporto_allowlist_da_ambiente(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OFFERTE_MCP_ALLOWED_HOSTS", "energia.firewrks.net")
+    impostazioni = impostazioni_sicurezza_trasporto()
+    assert impostazioni is not None
+    assert impostazioni.enable_dns_rebinding_protection is True
+    assert "energia.firewrks.net:*" in impostazioni.allowed_hosts
+    assert "127.0.0.1:*" in impostazioni.allowed_hosts
+    assert "https://energia.firewrks.net" in impostazioni.allowed_origins
+
+
+def test_sicurezza_trasporto_senza_env_e_none(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("OFFERTE_MCP_ALLOWED_HOSTS", raising=False)
+    assert impostazioni_sicurezza_trasporto() is None

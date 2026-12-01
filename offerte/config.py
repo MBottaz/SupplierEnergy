@@ -19,6 +19,7 @@ VARIABILE_MCP_PORT = "OFFERTE_MCP_PORT"
 # Manufact Cloud). La configurazione specifica OFFERTE_MCP_PORT ha precedenza.
 VARIABILE_PORTA_PIATTAFORMA = "PORT"
 VARIABILE_MCP_CONSENTI_NON_LOOPBACK = "OFFERTE_MCP_CONSENTI_NON_LOOPBACK"
+VARIABILE_MCP_ALLOWED_HOSTS = "OFFERTE_MCP_ALLOWED_HOSTS"
 
 NOME_DB_DEFAULT = Path("/var/lib/offerte/db/offerte.db")
 NOME_RAW_DEFAULT = Path("/var/lib/offerte/raw")
@@ -70,6 +71,12 @@ def porta_mcp_da_ambiente() -> str:
         VARIABILE_MCP_PORT,
         os.environ.get(VARIABILE_PORTA_PIATTAFORMA, str(PORTA_MCP_DEFAULT)),
     )
+
+
+def host_ammessi_da_ambiente() -> list[str]:
+    """Host pubblici ammessi (DNS-rebinding), da env separati da virgola."""
+    valore = os.environ.get(VARIABILE_MCP_ALLOWED_HOSTS, "")
+    return [parte.strip() for parte in valore.split(",") if parte.strip()]
 
 
 def consenti_bind_non_loopback_da_ambiente() -> bool:

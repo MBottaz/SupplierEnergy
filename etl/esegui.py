@@ -417,6 +417,8 @@ def _swap(percorso_db: Path, nuovo: Path) -> None:
     if percorso_db.exists():
         os.replace(percorso_db, percorso_db.with_name(percorso_db.name + ".prev"))
     os.replace(nuovo, percorso_db)
+    # 0640: leggibile dal gruppo offerte-db (utente MCP), non dal mondo.
+    os.chmod(percorso_db, 0o640)
 
 
 def _sha256_file(percorso: str | Path | object) -> str | None:

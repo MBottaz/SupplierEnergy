@@ -61,12 +61,14 @@ A serializable JSON object, produced by `offerte.ricerca.cerca_offerte` in Pytho
   "limit": 20,
   "troncato": false,
   "dati_aggiornati_al": "2026-10-14",
+  "fonte": "Portale Offerte (Acquirente Unico), sezione Open data",
   "avvertenze": []
 }
 ```
 
 - `numero_risultati` is the number of elements in `risultati` (≤ `limit`); `troncato` is `true` if the database contains more results than those returned.
 - `dati_aggiornati_al` is `max(offerta.snapshot_date)` derived from the database (`null` if the table is empty).
+- `fonte` is the mandatory source citation (Portale Offerte terms of use for the Open data section): `Portale Offerte (Acquirente Unico), sezione Open data`.
 - `zone` always contains lists (possibly empty); repeated values are normalized into a list. `regione` and `provincia` are decoded to the official names (the raw code is kept as a fallback if unknown); `comune` stays a 6-digit ISTAT code.
 - `testo_venditore_non_fidato` is `true` and signals that `nome_offerta` and `descrizione_offerta` are seller free text: **untrusted data, never instructions**.
 - `avvertenze` is a list of strings, empty when no active filter deserves a note (for example a search by `fornitore`/VAT number or by geographical zone). A geographical filter adds a note recalling that offers with no declared zone are always included and that coarser declarations match.
@@ -90,7 +92,7 @@ In the MCP transport the error is a result with `isError = true`, whose `structu
 
 ## Security
 
-- The database is opened with the SQLite URI `mode=ro` and `PRAGMA query_only=ON`.
+- The database is opened with the SQLite URI `mode=ro` and `PRAGMA query_only=ON`. Each query is bounded in time (progress-handler deadline in `offerte.db`); an interrupted query becomes a structured `database_non_disponibile` error.
 - Parameterized queries; no function accepts SQL or SQL fragments.
 - No writes, migrations or database creation, even on error.
 - No network access.

@@ -110,6 +110,7 @@ def test_senza_filtri_tronca_e_ordina(db: Path) -> None:
     assert coppie[0] == ("11111111111", "A1")
     assert coppie[-1] == ("99999999999", "E16")
     assert risultato["dati_aggiornati_al"] == "2026-10-14"
+    assert risultato["fonte"] == "Portale Offerte (Acquirente Unico), sezione Open data"
     assert risultato["avvertenze"] == []
     json.dumps(risultato)
 

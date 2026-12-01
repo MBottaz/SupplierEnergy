@@ -15,6 +15,7 @@ import pytest
 RADICE = Path(__file__).resolve().parent.parent
 COMPOSE = RADICE / "compose.yml"
 COMPOSE_LOCALE = RADICE / "deploy" / "compose.local.yml"
+COMPOSE_PROD = RADICE / "deploy" / "compose.prod.yml"
 ENV_ESEMPIO = RADICE / ".env.example"
 
 
@@ -65,6 +66,18 @@ def test_esempio_env_senza_credenziali() -> None:
     assert "OFFERTE_PARAMETRI_DIR=" in testo
     for vietato in ("TOKEN", "SECRET", "PASSWORD", "API_KEY"):
         assert vietato not in testo
+
+
+def test_override_prod_con_caddy_e_limiti() -> None:
+    testo = COMPOSE_PROD.read_text(encoding="utf-8")
+
+    assert "caddy:" in testo
+    assert "OFFERTE_MCP_ALLOWED_HOSTS" in testo
+    assert "mem_limit" in testo
+    assert "network_mode: host" in testo
+    assert "no-new-privileges:true" in testo
+    # Nessuna porta MCP pubblica: Caddy è l'unico ingress.
+    assert "ports:" not in testo
 
 
 def test_override_locale_esiste_e_non_pubblica() -> None:

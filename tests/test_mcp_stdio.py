@@ -120,6 +120,7 @@ def test_risposta_completa_senza_filtri(db: Path) -> None:
         "limit": 20,
         "troncato": False,
         "dati_aggiornati_al": "2026-10-14",
+        "fonte": "Portale Offerte (Acquirente Unico), sezione Open data",
         "avvertenze": [],
     }
 
