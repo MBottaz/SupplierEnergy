@@ -170,8 +170,8 @@ Serve the offers to people and agents as a browsable table at `/offerteEE`, from
 just datasette-locale
 curl -i http://127.0.0.1:8001/offerte/offerta.json?_size=1
 
-# production (Compose with the prod override)
-docker compose up -d offerte-datasette
+# production (Compose with the prod override): Datasette and the Caddy route
+COMPOSE_FILE=compose.yml:deploy/compose.prod.yml docker compose up -d offerte-datasette caddy
 ```
 
 Datasette is read-only browsing only: free SQL, database download and the `etl_run` table are denied, rows and time are bounded (`docs/datasette_offerteEE.md`). It keeps the database file open, so after every ETL run restart it: `docker compose restart offerte-datasette`.
@@ -179,7 +179,7 @@ Datasette is read-only browsing only: free SQL, database download and the `etl_r
 Stop the service, keeping the data volume:
 
 ```bash
-docker compose stop offerte-mcp     # stop the service, keep the container and the volumes
+docker compose stop offerte-mcp offerte-datasette caddy   # keep the containers and the volumes
 docker compose down                 # stop and remove the containers, keep the named volumes
 ```
 

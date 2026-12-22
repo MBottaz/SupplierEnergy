@@ -2,7 +2,7 @@
 
 Operational detail for the Docker image, the Compose services and the target VPS. Stable design and data model: `docs/architecture.md`. Current commands and environment variables: `README.md`. The folder `deploy/` holds only the configuration files; this document explains them.
 
-The deployment path is locked as Path B: Caddy at the edge, Python at the origin (see `docs/roadmap.md`). A single Debian 13 host (Netcup, user `elf`) runs Docker Compose: `offerte-mcp` is long-running, `offerte-etl` is a one-shot batch job launched by an external systemd timer, and Caddy (`deploy/compose.prod.yml`) is the only public ingress. Caddy serves the simple informational homepage at `/` from `deploy/caddy/index.html`, while the MCP service is intentionally unauthenticated and Caddy provides public TLS and per-IP rate limiting on `/mcp` only. Agents have no shell, filesystem, database or CLI access: MCP is the only agent-facing interface. Kubernetes, MySQL/PostgreSQL, Parquet, Redis and message queues are intentionally deferred. Cloudflare Workers/D1/Durable Objects/R2 are not used as runtime or database (see `docs/architecture.md` §11).
+The deployment path is locked as Path B: Caddy at the edge, Python at the origin (see `docs/roadmap.md`). A single Debian 13 host (Netcup, user `elf`) runs Docker Compose: `offerte-mcp` is long-running, `offerte-etl` is a one-shot batch job launched by an external systemd timer, and Caddy (`deploy/compose.prod.yml`) is the only public ingress. Caddy serves the instruction homepage at `/` from `deploy/caddy/index.html`, while the MCP service is intentionally unauthenticated and Caddy provides public TLS and per-IP rate limiting on `/mcp` (MCP, port 8000) and `/offerteEE/*` (read-only Datasette browsing, port 8001). Agents have no shell, filesystem, database or CLI access: MCP is the only agent-facing interface. Kubernetes, MySQL/PostgreSQL, Parquet, Redis and message queues are intentionally deferred. Cloudflare Workers/D1/Durable Objects/R2 are not used as runtime or database (see `docs/architecture.md` §11).
 
 Production ingress is Caddy on `energia.firewrks.net` (A and AAAA already set). The earlier temporary-Tunnel phases are superseded; `cloudflared --url` remains only a local debugging option on a developer machine, never for third-party traffic.
 
@@ -72,6 +72,16 @@ docker compose build
 docker compose up -d offerte-mcp
 ```
 
+With the production override (`COMPOSE_FILE=compose.yml:deploy/compose.prod.yml`) start also the `/offerteEE` surface and the ingress:
+
+```bash
+docker compose build                     # offerte:local image
+docker compose build caddy               # Caddy image with the rate-limit plugin
+docker compose up -d offerte-mcp offerte-datasette caddy
+```
+
+`offerte-datasette` pulls the pinned third-party image (no build) and needs no extra environment variables: it reads `offerte.db` from the same volume as MCP, so it must start after the ETL has produced a database.
+
 Run the ETL manually, then restart the Datasette surface so it serves the new snapshot (it keeps the replaced file open):
 
 ```bash
@@ -133,7 +143,7 @@ podman-compose -f compose.yml -f deploy/compose.local.yml down
 
 ### VPS / target host
 
-Prerequisites: stable Debian with automatic security updates, key-based SSH, Docker Engine with the Compose v2 plugin, and no public MCP port — the Tunnel is the only ingress.
+Prerequisites: stable Debian with automatic security updates, key-based SSH, Docker Engine with the Compose v2 plugin, and no published port except the ones bound to host loopback: Caddy is the only public ingress (ports 80/443).
 
 Host bootstrap and configuration (once):
 
@@ -155,19 +165,29 @@ cp .env.example .env      # port and parameter CSV location; edit if needed
 Deploy:
 
 ```bash
-# 1. build the single image
+# 1. build the application image and the Caddy image
 docker compose build
+docker compose build caddy
 
 # 2. load a database on the host (downloads the current XML)
 docker compose --profile etl run --rm offerte-etl
 
-# 3. start MCP (publishes the port only on host loopback)
-docker compose up -d offerte-mcp
+# 3. start MCP and Datasette (ports published only on host loopback) and Caddy
+docker compose up -d offerte-mcp offerte-datasette caddy
 
-# 4. verify
+# 4. verify on the host loopback
 curl -fsS http://127.0.0.1:8000/healthz
 docker compose exec offerte-mcp python -m offerte.mcp --verifica
+curl -fsS -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:8001/offerte/offerta.json?_size=1'   # 200
+
+# 5. verify through Caddy (public TLS)
+curl -fsS -o /dev/null -w '%{http_code}\n' https://energia.firewrks.net/                 # 200 homepage
+curl -s  -o /dev/null -w '%{http_code}\n' https://energia.firewrks.net/offerteEE          # 302 -> table
+curl -fsS 'https://energia.firewrks.net/offerteEE/offerte/offerta.json?_facet=tipo_offerta&_size=1'
+curl -s  -o /dev/null -w '%{http_code}\n' 'https://energia.firewrks.net/offerteEE/offerte.json?sql=select+1'   # 403
 ```
+
+The Datasette port `8001` is bound to host loopback only and is never opened in the firewall: `/offerteEE` reaches it through Caddy. The UFW rules above stay as they are (SSH plus 80/443 for Let's Encrypt and TLS).
 
 Expose it in the debugging phase (no own domain): run `cloudflared` ad hoc on the host and configure the MCP client with the returned URL plus `/mcp`:
 
@@ -181,10 +201,43 @@ Update after a new commit:
 
 ```bash
 git pull
-docker compose build
-docker compose up -d offerte-mcp                       # recreate MCP on the new image
+docker compose build                                   # offerte:local image
+docker compose build caddy                             # Caddyfile and homepage changed
+docker compose up -d offerte-mcp offerte-datasette caddy   # recreate on the new image/config
 docker compose --profile etl run --rm offerte-etl      # refresh offers/PUN (one-shot, locked)
+docker compose restart offerte-datasette               # serve the new snapshot on /offerteEE
 ```
+
+#### Adding the `/offerteEE` surface to a VPS that already runs MCP
+
+A host deployed before this feature runs only `offerte-mcp` (and possibly `caddy`). The database volume already holds a valid `offerte.db`, so no ETL run is strictly needed; the surface comes up on the current snapshot and refreshes at the next ETL.
+
+```bash
+cd ~/offerte
+git pull                                     # deploy/datasette/, deploy/caddy/, compose.prod.yml
+docker compose config | grep -c 'offerte-datasette:'    # 1: the service is in the resolved config
+
+# no new .env variables are required; COMPOSE_FILE, OFFERTE_DOMAIN and ACME_EMAIL are enough
+grep -E '^(COMPOSE_FILE|OFFERTE_DOMAIN|ACME_EMAIL)=' .env
+
+docker compose pull offerte-datasette      # pinned image, checks the digest
+docker compose build caddy                 # homepage + /offerteEE route
+docker compose up -d offerte-datasette caddy
+```
+
+Verify, in this order (each line must print the expected value):
+
+```bash
+docker compose ps offerte-datasette caddy                        # both Up, datasette healthy
+curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8001/offerte/offerta.json?_size=1   # 200
+curl -s  -o /dev/null -w '%{http_code}\n' https://energia.firewrks.net/offerteEE                  # 302
+curl -s  -o /dev/null -w '%{http_code}\n' 'https://energia.firewrks.net/offerteEE/offerte.json?sql=select+1'   # 403
+ss -ltnp | grep -E ':(8000|8001)\b'                             # both on 127.0.0.1 only
+```
+
+If `offerte-datasette` restarts in a loop, the container cannot read the database: check that the volume is mounted read-only at `/var/lib/offerte/db` and that the file mode is `0640` in group `1000` (`docker compose logs offerte-datasette` shows the SQLite permission error). If `/offerteEE` returns `404` while the container answers on `8001`, the Caddy image was not rebuilt: the route lives in `deploy/caddy/Caddyfile`.
+
+Rollback: `docker compose rm -sf offerte-datasette`, then `git checkout HEAD~1 -- deploy/caddy/Caddyfile deploy/caddy/index.html deploy/compose.prod.yml && docker compose build caddy && docker compose up -d caddy`. MCP is untouched by this change, so its endpoint keeps working throughout.
 
 Shut down, keeping the data:
 
@@ -193,9 +246,9 @@ Shut down, keeping the data:
 sudo systemctl stop cloudflared     # named Tunnel service, once it exists
 pkill -f 'cloudflared tunnel'       # ad-hoc temporary tunnel
 
-# stop MCP
-docker compose stop offerte-mcp     # stop the service, keep the container and the volumes
-docker compose down                 # stop and remove the containers, keep the named volumes
+# stop MCP, Datasette and Caddy
+docker compose stop offerte-mcp offerte-datasette caddy   # keep the containers and the volumes
+docker compose down                                      # remove the containers, keep the named volumes
 ```
 
 Back up before any destructive step (the named volume holds `offerte.db`, `.new`, `.prev` and the lock):
@@ -222,6 +275,9 @@ services:
   offerte-mcp:
     volumes:
       - /var/lib/offerte/db:/var/lib/offerte/db:ro
+  offerte-datasette:
+    volumes:
+      - /var/lib/offerte/db:/var/lib/offerte/db:ro
   offerte-etl:
     volumes:
       - /var/lib/offerte/db:/var/lib/offerte/db
@@ -237,8 +293,10 @@ sudo useradd -u 1002 -g offerte-db --no-create-home --shell /usr/sbin/nologin of
 sudo install -d -o offerte-etl -g offerte-db -m 0750 /var/lib/offerte/db
 sudo install -d -o offerte-etl -g offerte-db -m 0700 /var/lib/offerte/raw
 docker compose -f compose.yml -f deploy/compose.vps.yml config | grep -A2 volumes
-docker compose -f compose.yml -f deploy/compose.vps.yml up -d offerte-mcp
+docker compose -f compose.yml -f deploy/compose.vps.yml up -d offerte-mcp offerte-datasette
 ```
+
+The Datasette container reads the database through the group permissions of that directory: `/var/lib/offerte/db` is `0750` `offerte-etl:offerte-db` and `offerte.db` is `0640`, so UID `1002` with GID `1000` is enough and no `chmod` change is needed. With the production override the three files are combined as `compose.yml:deploy/compose.prod.yml:deploy/compose.vps.yml`.
 
 Keep `offerte.db`, `.new`, `.prev` and `etl.lock` on the same filesystem: never split the database directory across mounts.
 
@@ -254,7 +312,8 @@ MCP readiness is `python -m offerte.mcp --verifica`: exit 0 if the database is r
 - **Caddy is the only public ingress** (`deploy/compose.prod.yml` + `deploy/caddy/`): public TLS via Let's Encrypt (HTTP-01, so port 80 must be open), the instruction homepage at `/`, per-IP rate limiting on `/mcp` and `/offerteEE/*`, and 404 for every other path. `/offerteEE` redirects to the Datasette offers table, proxied through `handle_path /offerteEE/*` (the prefix must be stripped so Datasette's `base_url` produces single-prefixed links). The MCP and Datasette ports stay published on host loopback only (`127.0.0.1:8000`, `127.0.0.1:8001`); the origin is not directly reachable from the Internet. `admin off` in the Caddyfile matters because Caddy runs with `network_mode: host` (real client IPs for the rate limiter), so its admin API must not sit on loopback.
 - The MCP server additionally enforces DNS-rebinding protection via `OFFERTE_MCP_ALLOWED_HOSTS` (set to the public domain in production; see `offerte/mcp.py:impostazioni_sicurezza_trasporto`). Without it the SDK protects nothing when bound to `0.0.0.0`.
 - Production `.env` (not committed, `chmod 600`): `COMPOSE_FILE=compose.yml:deploy/compose.prod.yml`, `OFFERTE_DOMAIN`, `ACME_EMAIL` (Let's Encrypt contact, not a secret), `OFFERTE_PARAMETRI_NOME`, and `OFFERTE_MCP_ALLOWED_HOSTS=<domain>`.
-- Updates are manual (`git pull`, build, `up -d`); there is deliberately no auto-deploy polling. Monthly PUN scheduling is deferred by user decision; the daily ETL timer covers offers + parameters only.
+- Services on the target host with the production override: `offerte-mcp` (8000), `offerte-datasette` (8001, the `/offerteEE` surface, no build and no environment), `caddy` (80/443, the only public ingress). `docker compose up -d` without arguments starts all three; the ETL stays under the `etl` profile.
+- Updates are manual (`git pull`, build, `up -d`); there is deliberately no auto-deploy polling. The first pull that adds this feature needs `docker compose pull offerte-datasette` and `docker compose build caddy` before `up -d` (see "Adding the `/offerteEE` surface" above). Monthly PUN scheduling is deferred by user decision; the daily ETL timer covers offers + parameters only.
 - Separate container users already exist in the image: `offerte-etl` (writes in `/var/lib/offerte`) and `offerte-mcp` (reads the DB). systemd units for the ETL timer use hardening: `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, minimal `ReadWritePaths`, `MemoryMax`.
 - VPS persistence: named volumes `offerte-db` / `offerte-raw` by default; host-directory bind mounts (`/var/lib/offerte/db`, `/var/lib/offerte/raw`) via an override are the documented alternative for backup/restore. In both cases the active DB, `.new`, `.prev` and the lock must stay on the same filesystem.
 - Backup: the DB is rebuildable; save at least the configuration and the active/previous database. Raw files are not kept as a functional requirement.
