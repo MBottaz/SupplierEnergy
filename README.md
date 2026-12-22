@@ -23,7 +23,7 @@ The XML parser is streaming and hardened against DTD/external entities. Unknown 
 | `etl/pun.py` | Monthly PUN from the Portale Offerte "Prezzi storici" CSV (`PUN_MENSILE` series); it accumulates across database rebuilds. |
 | `offerte/` | Single non-ETL package: read-only query and calculation library plus the MCP server (`offerte.mcp`). A CLI, if added, is local-only debugging support and is not an agent or production interface. `offerte.db` is the only read-only database entry point (`mode=ro` plus `PRAGMA query_only=ON`); `offerte.ricerca.cerca_offerte` is the shared application search function; `offerte.mcp` exposes it with structured errors; transport stdio (default) or local streamable HTTP bound to loopback. |
 | `tests/` | Unit and integration tests, including XML security, ETL swap cases, MCP tool discovery, and an MCP stdio integration test with the official client. |
-| `docs/` | Architecture, the `cerca_offerte` contract, XML validation, deployment, open questions and the roadmap. See `docs/index.md`. |
+| `docs/` | Architecture, the database reference, the `cerca_offerte` contract, XML validation, deployment, open questions and the roadmap. See `docs/index.md`. |
 | `compose.yml` | Docker Compose services `offerte-mcp` and `offerte-etl`, from the single image. |
 | `deploy/` | Deployment configuration, `compose.local.yml` (fixture override without named volumes or network), `caddy/` (TLS, homepage, `/mcp` and `/offerteEE` routing) and `datasette/` (settings and metadata of the `/offerteEE` surface). |
 | `build/` | Local generated database files; ignored by Git. |
@@ -187,4 +187,4 @@ The full deploy and shut-down runbook for a local machine and for the VPS (build
 
 ## Documentation
 
-Start from `docs/index.md`: `architecture.md` (design and data model), `cerca_offerte_contract.md` (tool contract), `xml_validation.md` (validation of the real XML), `deployment.md` (image, Compose, VPS), `datasette_offerteEE.md` (the `/offerteEE` surface), `open_questions.md` (unresolved points) and `roadmap.md` (objectives and tasks still to implement).
+Start from `docs/index.md`: `architecture.md` (design and data model), `database.md` (tables, columns, possible values and relationships), `cerca_offerte_contract.md` (tool contract), `xml_validation.md` (validation of the real XML), `deployment.md` (image, Compose, VPS), `datasette_offerteEE.md` (the `/offerteEE` surface), `open_questions.md` (unresolved points) and `roadmap.md` (objectives and tasks still to implement).

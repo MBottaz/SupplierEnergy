@@ -1,0 +1,376 @@
+# Database architecture: tables, fields and relationships
+
+Reference for the SQLite artifact (`offerte.db`): what every table is for, what
+every column means and which values it can take, and how the tables relate to
+each other. The schema source of truth is `etl/schema.sql`; the design decisions
+are in `docs/architecture.md` §6; the observed distributions of the real load are
+in `docs/xml_validation.md`.
+
+Counts quoted here come from the snapshot in `build/offerte.db`
+(`snapshot_date = 2026-12-22`, 3,543 offers, 344 sellers). They are examples, not
+constants: the ETL replaces the database on every run.
+
+## 1. What the database is
+
+The file is the **union of three sources plus an operational log**, not a copy
+of one file:
+
+| Group | Tables | Source |
+| --- | --- | --- |
+| Offers | `offerta`, `componente`, `condizione` | the offers XML (`PO_Offerte_E_MLIBERO_*.xml`, electricity free market) |
+| Decodings | `codifica` | the official track (PDF/tables published by Acquirente Unico for the SII), copied by hand in `etl/codifiche.py` |
+| Regulated values | `parametro` | the CSV `PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv` |
+| Market index | `pun` | the PUN series (monthly from the Portale Offerte "Prezzi storici") |
+| Operations | `etl_run` | the ETL itself (provenance, validation outcome, unknown XML paths) |
+
+`sqlite_sequence` also exists in the file: it is an internal SQLite table created
+by `AUTOINCREMENT` on `etl_run.id` and must be ignored.
+
+## 2. Relationship map
+
+```
+                          ┌──────────────────────────────┐
+                          │ etl_run                      │  1 row per run
+                          │ id (PK, autoincrement)       │  provenance of the load
+                          └──────────────────────────────┘
+                                       (no FK: operational log)
+
+   ┌─────────────────────────────┐          ┌───────────────────────────────┐
+   │ offerta                     │ 1      N │ componente                    │
+   │ PK (piva, cod_offerta)      ├─────────►│ FK (piva, cod_offerta)        │
+   │                             │          │ ON DELETE CASCADE             │
+   │                             │ 1      N │                               │
+   │                             ├─────────►├───────────────────────────────┤
+   └─────────────────────────────┘          │ condizione                    │
+                │                           │ FK (piva, cod_offerta)        │
+                │                           │ ON DELETE CASCADE             │
+                │ lookup by                  └───────────────────────────────┘
+                │ (domain = column name, code = column value)
+                ▼
+   ┌─────────────────────────────┐
+   │ codifica                    │  82 rows, 14 domains
+   │ PK (dominio, codice)        │  no real FK: joined on names
+   └─────────────────────────────┘
+
+   ┌─────────────────────────────┐   ┌─────────────────────────────┐
+   │ parametro                   │   │ pun                        │
+   │ PK (nome, riferimento)      │   │ PK (data, serie)           │
+   └─────────────────────────────┘   └─────────────────────────────┘
+        independent of the offers: no FK in either direction
+```
+
+Three facts follow from the map:
+
+1. **`offerta` is the only entity**; `componente` and `condizione` are its
+   children and have no meaning without it. The composite key `(piva,
+   cod_offerta)` is what identifies an offer across the three tables.
+2. **`codifica`, `parametro`, `pun` are reference data**: they are not linked by
+   foreign keys, because they describe *codes* and *time periods*, not offers.
+   `codifica` is joined textually: the `dominio` value equals the column name
+   (e.g. `dominio = 'tipo_offerta'` decodes `offerta.tipo_offerta`).
+3. **`etl_run` is a log, not an entity**: it records *how* the current file was
+   produced, not *what* is inside it.
+
+## 3. `offerta` — one row per seller offer
+
+Primary key `(piva, cod_offerta)`. Everything here exists **once** per offer; what
+repeats inside the XML is in the child tables or in `extra_json` (§7).
+
+| Column | Type | Null | Meaning | Values / domain |
+| --- | --- | --- | --- | --- |
+| `piva` | TEXT | no | Seller VAT number (`PIVA_UTENTE`) | 11 digits, e.g. `01244170526` |
+| `cod_offerta` | TEXT | no | Seller offer code (`COD_OFFERTA`) | alphanumeric, e.g. `001686ESVFL00XXPI1026AU000000000` |
+| `nome` | TEXT | yes | Commercial offer name | free text, e.g. `+ IMPRESA` |
+| `descrizione` | TEXT | yes | Seller description | free text, untrusted |
+| `tipo_mercato` | TEXT | yes | Market | `01` Elettrico, `02` Gas, `03` Dual Fuel (only `01` in this DB: the file is electricity-only) |
+| `offerta_singola` | TEXT | yes | Offer standalone or part of a combined proposal | `SI` (3,497), `NO` (46) |
+| `tipo_cliente` | TEXT | yes | Customer type | `01` Domestico (1,870), `02` Altri Usi (1,673), `03` Condominio Uso Domestico (gas only) |
+| `tipo_offerta` | TEXT | yes | Price structure | `01` Fisso (573), `02` Variabile (2,970), `03` FLAT, `04` Mista |
+| `tipologia_att_contr` | TEXT | yes | Activation/contract type | `99` sempre (2,538), `01` Cambio Fornitore (965), `02` Prima Attivazione (16), `03` Riattivazione (5), `04` Voltura (19). **Repeats**: column = first value, full list in `extra_json` |
+| `durata` | TEXT | yes | Duration in months, or `-1` = indefinite | `12` (1,722), `-1` (1,114), `24` (328), `99` (144), `36` (77), `60` (31), `72` (24), then sparse 5–59 |
+| `garanzie` | TEXT | yes | Required guarantees/deposit | free text, untrusted: `NO` (1,343), `Nessuna`, `-`, long contractual prose (avg 166 chars, max 2,571) |
+| `idx_prezzo_energia` | TEXT | yes | Index applied to a variable price | `12` PUN GME mensile (2,873), `01` PUN GME trimestrale (99), `08` PUN GME bimestrale (10), `05` PE trimestrale (1), `NULL` (560) = not indexed |
+| `data_inizio` | TEXT | yes | Validity start | ISO 8601 with `Europe/Rome` offset: `2026-10-13T16:27:02+02:00` |
+| `data_fine` | TEXT | yes | Validity end | same format; far-future sentinels (e.g. `2099-12-31`) mean "no expiry" |
+| `modalita_pagamento` | TEXT | yes | Payment method | `01` Domiciliazione bancaria (2,381), `04` Bollettino precompilato (640), `99` Altro (412), `03` Domiciliazione su carta di credito (56), `02` Domiciliazione postale (54). **Repeats** |
+| `tipo_dispacciamento` | TEXT | yes | Dispatching charge type | `14` CdispD (1,934), `01` Corrispettivo Dispacciamento (1,066), `11` Reintegrazione oneri salvaguardia (363), `09` Capacità di mercato STG (72), `02` PD (49), `99` Altro (21), `13` DispBT (18), `10` Capacità di mercato MT (14), `12` Reintegrazione oneri tutele graduali (5), `03` (1, outside the track). **Repeats** |
+| `url_sito` | TEXT | yes | Seller website | e.g. `www.piuenergia.it` (10 empty) |
+| `url_offerta` | TEXT | yes | Offer page URL | e.g. `https://www.piuenergia.it/` (249 empty) |
+| `telefono` | TEXT | yes | Contact phone | free text, e.g. `074220813` (never empty) |
+| `extra_json` | TEXT | yes | JSON with XML data that has no dedicated column | valid JSON object, keys are XML paths (§7) |
+| `snapshot_date` | TEXT | no | Date of the source XML (one value per build) | `2026-12-22` |
+
+Constraints: `extra_json` must be valid JSON when not null; `data_inizio` and
+`data_fine` must start with `YYYY-MM-DDT`. There is no index on `offerta`: the
+query surface (`cerca_offerte`) filters on columns of a 3.5k-row table.
+
+## 4. `componente` — price components (long format)
+
+The XML nests components: one `<ComponenteImpresa>` can contain several
+`<IntervalloPrezzi>` (one per time band, one per consumption tier, one per
+validity period). The "long" format stores **one row per interval**, repeating
+the component name/macroarea on each row. This is what makes band and unit
+queryable in SQL.
+
+| Column | Type | Null | Meaning | Values / domain |
+| --- | --- | --- | --- | --- |
+| `piva`, `cod_offerta` | TEXT | no | Composite FK → `offerta`, `ON DELETE CASCADE` | — |
+| `nome` | TEXT | yes | Component name | free text: `SPREAD`, `Quota comm.`, `Quota fissa`, … |
+| `descrizione` | TEXT | yes | Component description | free text, untrusted |
+| `tipologia` | TEXT | yes | Whether the component is part of the standard offer | `01` STANDARD (14,075), `02` OPZIONALE (1,115) |
+| `macroarea` | TEXT | yes | What the price covers | `04` Prezzo quota energia (8,261), `01` Commercializzazione quota fissa (3,947), `06` FER/Energia Verde (1,532), `02` Commercializzazione quota energia (1,436), `05` Una Tantum (14) |
+| `fascia` | TEXT | yes | Time band the price applies to | `01` monorario/F1 (4,647), `NULL` (4,019) = no band, single price, `02` F2 (3,195), `03` F3 (3,195), `91` F2+F3 (92), `07` Peak (21), `08` OffPeak (21). (`04`–`06`, `92`, `93` are defined but unused) |
+| `prezzo` | REAL | yes | The price, in the unit of `unita_misura` | never null in the current load: 0–2016 for fixed charges, 0–0.37 for €/kWh |
+| `unita_misura` | TEXT | yes | Unit of `prezzo` | `03` €/kWh (11,171), `01` €/Anno (3,943), `05` € (39), `02` €/kW (37); `04` €/Smc is gas-only |
+| `extra_json` | TEXT | yes | Tier/validity data with no column | `IntervalloPrezzi/CONSUMO_DA` (114), `CONSUMO_A` (64), `PeriodoValidita/VALIDO_FINO` (34), `DURATA` (12) |
+
+Reading the table: `(macroarea, fascia, unita_misura)` is the meaning of a price.
+Typical shapes:
+
+- variable-price energy: `macroarea 04`, `unita_misura 03`, one row per band;
+- fixed-price energy: `macroarea 04`, `unita_misura 03`, `fascia NULL` (single
+  price) or one row per band for per-band fixed prices;
+- fixed charge: `macroarea 01`, `unita_misura 01`, `fascia NULL`;
+- green/FER contribution: `macroarea 06`;
+- one-off charge: `macroarea 05`.
+
+Cardinality in the current load: 1 to 30 components per offer (mode 4). Indexes:
+`idx_componente_offerta(piva, cod_offerta)`.
+
+## 5. `condizione` — contractual conditions
+
+| Column | Type | Null | Meaning | Values / domain |
+| --- | --- | --- | --- | --- |
+| `piva`, `cod_offerta` | TEXT | no | Composite FK → `offerta`, `ON DELETE CASCADE` | — |
+| `tipologia` | TEXT | yes | Condition type | `01` Attivazione (2,704), `99` Altro (1,339), `03` Recesso (409), `04` Offerta Pluriennale (332), `02` Disattivazione (235), `05` Oneri di Recesso Anticipato (175) |
+| `descrizione` | TEXT | yes | Condition text | free text, untrusted |
+| `limitante` | TEXT | yes | Whether the condition restricts the offer | `02` No, non è limitante (4,227), `01` Sì, è limitante (967) |
+
+Cardinality: 1 to 12 conditions per offer (mode 1). Index:
+`idx_condizione_offerta(piva, cod_offerta)`.
+
+## 6. `codifica` — the code dictionary
+
+`PK (dominio, codice)`; `descrizione` is `NOT NULL`. The `dominio` is the name of
+the column it decodes, so the join is `codifica.dominio = '<column>'`. It is
+loaded from `etl/codifiche.py`, copied from the official track: it is reference
+data, not a table derived from the XML values.
+
+Complete content (82 rows, 14 domains):
+
+| `dominio` | Codes |
+| --- | --- |
+| `tipo_mercato` | `01` Elettrico · `02` Gas · `03` Dual Fuel |
+| `tipo_cliente` | `01` Domestico · `02` Altri Usi · `03` Condominio Uso Domestico (Gas) |
+| `tipo_offerta` | `01` Fisso · `02` Variabile · `03` FLAT · `04` Mista |
+| `tipologia_att_contr` | `01` Cambio Fornitore · `02` Prima Attivazione (contatore non presente) · `03` Riattivazione (contatore presente ma disattivato) · `04` Voltura · `99` sempre |
+| `idx_prezzo_energia` | `01` PUN GME trimestrale · `02` TTF trimestrale · `03` PSV trimestrale · `04` Psbil trimestrale · `05` PE trimestrale · `06` Cmem mensile · `07` Pfor trimestrale · `08` PUN GME bimestrale · `09` TTF bimestrale · `10` PSV bimestrale · `11` Psbil bimestrale · `12` PUN GME mensile · `13` TTF mensile · `14` PSV mensile · `15` Psbil mensile · `99` Altro |
+| `modalita_pagamento` | `01` Domiciliazione bancaria · `02` Domiciliazione postale · `03` Domiciliazione su carta di credito · `04` Bollettino precompilato · `99` Altro |
+| `tipo_dispacciamento` | `01` Corrispettivo Dispacciamento · `02` PD · `09` Corrispettivo Capacità di Mercato STG · `10` Corrispettivo capacità di mercato MT · `11` Reintegrazione oneri salvaguardia · `12` Reintegrazione oneri tutele graduali · `13` DispBT · `14` CdispD · `99` Altro |
+| `tipologia_componente` | `01` STANDARD · `02` OPZIONALE (decodes `componente.tipologia`) |
+| `macroarea` | `01` Commercializzazione quota fissa · `02` Commercializzazione quota energia · `04` Prezzo quota energia · `05` Una Tantum · `06` FER/Energia Verde |
+| `fascia` | `01` monorario/F1 · `02` F2 · `03` F3 · `04` F4 · `05` F5 · `06` F6 · `07` Peak · `08` OffPeak · `91` F2+F3 · `92` F1+F3 · `93` F1+F2 |
+| `unita_misura` | `01` €/Anno · `02` €/kW · `03` €/kWh · `04` €/Smc · `05` € |
+| `tipologia_condizione` | `01` Attivazione · `02` Disattivazione · `03` Recesso · `04` Offerta Pluriennale · `05` Oneri di Recesso Anticipato · `99` Altro (decodes `condizione.tipologia`) |
+| `limitante` | `01` Sì, è limitante · `02` No, non è limitante |
+| `modalita_attivazione` | `01` Offerta attivabile solo da web · `02` Offerta attivabile da qualsiasi canale · `03` Presso punto vendita · `04` Teleselling · `05` Agenzia · `99` Altro (offer-level value lives in `extra_json` only) |
+
+Two decoding traps:
+
+- `tipologia_componente` and `tipologia_condizione` are the domains for the two
+  different `tipologia` columns, which are **not** in different tables with the
+  same name: `dominio = 'tipologia_componente'` → `componente.tipologia`,
+  `dominio = 'tipologia_condizione'` → `condizione.tipologia`,
+  `dominio = 'tipologia_att_contr'` → `offerta.tipologia_att_contr`.
+  Choosing the wrong domain silently returns no rows.
+- `macroarea` has no `03`, and the codes are not contiguous (`04` is the main
+  one). Never assume numeric ordering.
+
+The dictionary is intentionally **not enforced** by `CHECK` constraints: the
+parser is tolerant, so a code that is missing here is stored anyway and shows up
+as an undecoded value instead of failing the load (`etl/schema.sql` header).
+
+## 7. `extra_json` — the escape hatch
+
+The column is a JSON object whose keys are the XML paths that have no dedicated
+column. It exists so the load never fails on a structure the schema does not
+model yet. Conventions:
+
+- **scalar** when the element appears once:
+  `{"offerta/TipoPrezzo/TIPOLOGIA_FASCE": "03"}`;
+- **list** when the element repeats, and then the matching column holds the
+  **first** value of the list:
+  `{"offerta/MetodoPagamento/MODALITA_PAGAMENTO": ["01", "04"]}`.
+
+Most frequent keys in the current load of `offerta` (all 3,543 offers have
+`extra_json` non-null because of the first three): `TipoPrezzo/TIPOLOGIA_FASCE`,
+`MetodoPagamento/MODALITA_PAGAMENTO`, `Dispacciamento/TIPO_DISPACCIAMENTO`,
+`Dispacciamento/NOME`, `DettaglioOfferta/TIPOLOGIA_ATT_CONTR`,
+`ModalitaAttivazione/MODALITA`, `DOMESTICO_RESIDENTE`, `Sconto/*` (948 offers),
+`ZoneOfferta/REGIONE|PROVINCIA|COMUNE`, `CaratteristicheOfferta/CONSUMO_MIN|MAX`
+and `POTENZA_MIN|MAX`, `ProdottiServiziAggiuntivi/*`, `ComponentiRegolate/CODICE`,
+`RiferimentiPrezzoEnergia/COEFFICIENTE`, `OffertaDual/OFFERTE_CONGIUNTE_GAS`.
+
+Query it with SQLite's JSON functions, never by substring matching:
+
+```sql
+-- offers that accept at least one payment mode, decoded
+SELECT o.cod_offerta, c.descrizione
+FROM offerta AS o, json_each(o.extra_json, '$."offerta/MetodoPagamento/MODALITA_PAGAMENTO"') AS g
+JOIN codifica AS c ON c.dominio = 'modalita_pagamento' AND c.codice = g.value;
+
+-- offers declared in a region (absent block = whole national territory)
+SELECT COUNT(*) FROM offerta
+WHERE EXISTS (SELECT 1 FROM json_each(offerta.extra_json, '$."offerta/ZoneOfferta/REGIONE"'));
+```
+
+`TIPOLOGIA_FASCE` is the one high-value key not in `codifica`: it describes the
+band structure of an offer (`01`, `03`, `07`, `91` observed) and has no official
+decoding yet — see `docs/open_questions.md`.
+
+## 8. `parametro` — regulated parameters
+
+`PK (nome, riferimento)`; `riferimento` is the date in the CSV file name, so the
+same parameter can coexist for several reference dates.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `nome` | TEXT | no | Parameter name from the CSV, e.g. `pcv_a`, `acc_a_h_h`, `arim_nd_b1_c` |
+| `valore` | TEXT | yes | Value as written in the file (a decimal string, not a number) |
+| `descrizione` | TEXT | yes | Description from the CSV |
+| `riferimento` | TEXT | no | Reference date, `2026-10-14` (current load: 100 rows, one date) |
+
+Names follow a pattern: component prefix (`acc`, `arim`, `asos`, `dis`, `iva`,
+`pcv`, …), customer category (`_d` domestic, `_nd` non-domestic, `_a` all,
+`_dr`/`_dnr`, `_b1`…`_b6`) and type (`_c` energy, `_f` fixed charge, `_p` power).
+**The unit is not in the file** and is deliberately not inferred from the name;
+the metadata arrives in phase B (`docs/architecture.md` §7).
+
+## 9. `pun` — the market index
+
+`PK (data, serie)`. One series can be loaded at a time; the `serie` column says
+which, so a monthly and a daily series never collide.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `data` | TEXT | no | Day, `YYYY-MM-DD` |
+| `valore_eur_mwh` | REAL | yes | PUN in €/MWh |
+| `serie` | TEXT | no | `PUN_MENSILE` (one value per month, current, updated by `python -m etl pun`) · `PUN_GIORNALIERO` (GME daily, planned only) |
+
+Empty in this snapshot: the offers are loaded, the PUN is not. `PUN_MENSILE`
+rows carry the first day of the month to which the monthly average refers.
+
+## 10. `etl_run` — the run log
+
+`PK (id)` with `AUTOINCREMENT`; one row per execution, success or failure.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `id` | INTEGER | Run identifier |
+| `inizio`, `fine` | TEXT | ISO 8601 timestamps, `Europe/Rome`, e.g. `2026-12-22T09:01:11+01:00` |
+| `esito` | TEXT | `ok` or `errore` |
+| `sorgente` | TEXT | URL or local path of the XML that was loaded |
+| `sha256` | TEXT | Checksum of the source file |
+| `n_offerte` | INTEGER | Offers loaded by this run (null on failure) |
+| `percorsi_sconosciuti` | INTEGER | Unknown XML paths encountered (0 in every run so far) |
+| `note` | TEXT | Free-form notes on failure |
+
+The log is copied across rebuilds, so it is the only historical record: the
+database keeps a single snapshot of offers, the previous file survives only as
+`offerte.db.prev` on disk. Datasette denies access to this table.
+
+## 11. Join recipes
+
+```sql
+-- 1. one offer with its components and conditions (the canonical 1-to-many read;
+--    joining both children multiplies the rows: aggregate or read them separately
+--    whenever the counts matter)
+SELECT o.nome, o.tipo_offerta,
+       co.nome, co.macroarea, co.fascia, co.prezzo, co.unita_misura,
+       cd.tipologia AS condizione, cd.descrizione AS testo
+FROM offerta AS o
+LEFT JOIN componente AS co ON (co.piva, co.cod_offerta) = (o.piva, o.cod_offerta)
+LEFT JOIN condizione AS cd ON (cd.piva, cd.cod_offerta) = (o.piva, o.cod_offerta)
+WHERE o.cod_offerta = '001686ESVFL00XXPI1026AU000000000';
+
+-- 2. decode a coded column (domain = column name)
+SELECT o.nome, c.descrizione AS cliente
+FROM offerta AS o
+JOIN codifica AS c ON c.dominio = 'tipo_cliente' AND c.codice = o.tipo_cliente
+WHERE (o.piva, o.cod_offerta) IN
+      (SELECT piva, cod_offerta FROM componente
+       WHERE macroarea = '04' AND fascia = '01' AND prezzo < 0.05);
+
+-- 3. current snapshot (a build replaces the file, but be explicit anyway)
+SELECT MAX(snapshot_date) FROM offerta;
+
+-- 4. offers still valid today, with the "no expiry" sentinel accepted
+SELECT * FROM offerta
+WHERE data_fine IS NULL OR data_fine >= datetime('now', 'localtime');
+
+-- 5. per-offer aggregate: number of priced bands and fixed charge
+SELECT piva, cod_offerta,
+       SUM(macroarea = '04') AS righe_energia,
+       SUM(macroarea = '01' AND unita_misura = '01') AS quote_fisse
+FROM componente
+GROUP BY piva, cod_offerta
+HAVING righe_energia > 0;
+```
+
+Rule of thumb: `offerta` alone answers questions about the offer (who, what
+type, valid when); `offerta` + `componente` answers questions about the price;
+`codifica` turns codes into labels; `extra_json` is the last resort, for
+behaviour the schema does not model yet.
+
+## 12. Invariants and gotchas
+
+- **One snapshot per build.** The ETL writes a new file and swaps it in; the
+  database never contains two `snapshot_date` values. History lives in
+  `etl_run` and in `offerte.db.prev`.
+- **`(piva, cod_offerta)` is the identity** of an offer in all three offer
+  tables. Sellers reuse codes across versions, so the key is stable only within
+  a snapshot.
+- **Cascade delete** guarantees no orphan component/condition, but the schema
+  does not require a child to exist: in the current load every offer has at
+  least one component and one condition (minimum 1, mode 4 and 1), yet queries
+  must use `LEFT JOIN` and not assume a component is present.
+- **Codes, not labels.** Every coded column stores the track code. Decode with
+  `codifica`; never hard-code translations in queries.
+- **Units are per row.** `componente.prezzo` is meaningless without
+  `unita_misura` (and `fascia` when the unit is €/kWh).
+- **`fascia` NULL is not missing data**: it means the component has no time
+  band (a fixed charge, or a single-price energy component).
+- **`durata` is text**, so `-1` (indefinite) sorts before `12`: cast to integer
+  or filter explicitly when ordering.
+- **`data_fine` sentinels** (2099 and similar) mean "no expiry": always compare
+  with a `>= today` filter, never with equality.
+- **Unknown codes are possible.** `tipologia` domains, `tipo_dispacciamento =
+  03` and `TIPOLOGIA_FASCE` prove that the track and the sellers disagree
+  sometimes; a LEFT JOIN on `codifica` surfaces them instead of hiding them.
+- **Free text is untrusted.** `nome`, `descrizione`, `garanzie`, `telefono`,
+  `condizione.descrizione` come from sellers: they are data to display, never
+  instructions to execute.
+- **Read-only access.** All readers (MCP server, debug CLI, Datasette) open the
+  file with `mode=ro` and `PRAGMA query_only=ON`. There is no writer other than
+  the ETL.
+
+## 13. Regenerating the numbers in this document
+
+```bash
+# per-column value distribution (any coded column)
+sqlite3 build/offerte.db \
+  "SELECT tipo_offerta, COUNT(*) FROM offerta GROUP BY 1 ORDER BY 2 DESC;"
+# decode it in the same query
+sqlite3 build/offerte.db \
+  "SELECT c.descrizione, COUNT(*) FROM offerta o
+   JOIN codifica c ON c.dominio = 'tipo_offerta' AND c.codice = o.tipo_offerta
+   GROUP BY 1 ORDER BY 2 DESC;"
+# extra_json key frequency
+sqlite3 build/offerte.db \
+  "SELECT key, COUNT(*) FROM offerta, json_each(offerta.extra_json)
+   GROUP BY 1 ORDER BY 2 DESC LIMIT 20;"
+```
+
+The aggregate validation of the loaded XML (unknown paths, repeats, empty
+fields, duplicates, dates) is kept in `docs/xml_validation.md` and must be
+regenerated when the parser or the schema changes.

@@ -15,6 +15,7 @@ Doubts about codes, formulas, sources and terms of use. Work continues on everyt
 10. **Stability of the Prezzi storici file URL**. The CSV sits in a `resources/cms/documents/` folder with an opaque name (`0c916785….csv`) and a monthly `Last-Modified` (07/10/2026 with data up to September 2026). It is not a dated URL: if the Portale replaces it, the download fails. The Open Data page remains the reference; for now the URL is a constant (`etl/pun.py`) and can be overridden with `--url`.
 11. **Official Portale Offerte methodology for the total cost** (phase B, out of scope until the user asks): it must be found and cited in the code.
 12. **VAT-number–seller-name mapping**: the offers track and the current model identify the seller by VAT number, but do not provide a reliable commercial registry. Before adding a `fornitore` table and populating it with the best-known sellers, an official source, an update date and a policy for mergers, name changes and unrecognized VAT numbers are needed; no guessed or unverified names are inserted.
+13. **`TipoPrezzo/TIPOLOGIA_FASCE` values** (phase 4): the loaded offers carry `01`, `03`, `07` and `91` in `extra_json`, but the track section we copied does not decode them. `fascia` uses the same numbers with a different meaning (band, not band *structure*), so they cannot be reused without confirmation from the official document. Needed to decide whether an offer is single-band, three-band, peak/off-peak or two-band when the components themselves are ambiguous.
 
 ## Resolved
 
