@@ -17,6 +17,8 @@ COMPOSE = RADICE / "compose.yml"
 COMPOSE_LOCALE = RADICE / "deploy" / "compose.local.yml"
 COMPOSE_PROD = RADICE / "deploy" / "compose.prod.yml"
 ENV_ESEMPIO = RADICE / ".env.example"
+DATASETTE = RADICE / "deploy" / "datasette"
+CADDYFILE = RADICE / "deploy" / "caddy" / "Caddyfile"
 
 
 def test_mcp_pubblica_la_porta_solo_sul_loopback() -> None:
@@ -76,8 +78,58 @@ def test_override_prod_con_caddy_e_limiti() -> None:
     assert "mem_limit" in testo
     assert "network_mode: host" in testo
     assert "no-new-privileges:true" in testo
-    # Nessuna porta MCP pubblica: Caddy è l'unico ingress.
-    assert "ports:" not in testo
+    # Nessuna porta pubblica: Caddy è l'unico ingress, quindi ogni mappatura
+    # esce solo sul loopback (MCP e Datasette).
+    mappature = [
+        riga.strip()
+        for riga in testo.splitlines()
+        if riga.strip().startswith("- ") and ":80" in riga
+    ]
+    assert mappature == ['- "127.0.0.1:8001:8001"']
+    assert "0.0.0.0:" not in testo
+
+
+def test_datasette_fissata_e_in_sola_lettura() -> None:
+    testo = COMPOSE_PROD.read_text(encoding="utf-8")
+
+    # Immagine terza fissata per versione e digest, mai `latest`.
+    assert "datasetteproject/datasette:0.65.7@sha256:" in testo
+    assert ":latest" not in testo
+    # Stesso volume di MCP, montato in sola lettura, impostazioni dal repo.
+    assert "offerte-db:/var/lib/offerte/db:ro" in testo
+    assert "./deploy/datasette:/config:ro" in testo
+    assert "read_only: true" in testo
+    assert "cap_drop: [ALL]" in testo
+
+
+def test_datasette_nega_sql_libera_e_tabelle_operative() -> None:
+    script = (DATASETTE / "serve.sh").read_text(encoding="utf-8")
+    metadati = (DATASETTE / "metadata.yaml").read_text(encoding="utf-8")
+
+    for impostazione in (
+        "--setting default_allow_sql off",
+        "--setting allow_download off",
+        "--setting allow_csv_stream off",
+        "--setting base_url /offerteEE/",
+        "--setting sql_time_limit_ms 2000",
+        "--setting max_returned_rows 200",
+    ):
+        assert impostazione in script
+    assert '-m "$(dirname "$0")/metadata.yaml"' in script
+    assert "etl_run:\n        allow: false" in metadati
+
+
+def test_caddy_instrada_offerte_con_prefisso_rimosso() -> None:
+    testo = CADDYFILE.read_text(encoding="utf-8")
+
+    # `handle_path` toglie il prefisso: con quello Datasette genererebbe link
+    # doppi (base_url). `redir` resta di primo livello: dentro `handle` Caddy
+    # leggerebbe il primo argomento come matcher di percorso.
+    assert "handle_path /offerteEE/*" in testo
+    assert 'redir /offerteEE "/offerteEE/offerte/offerta?' in testo
+    assert "_nocol=extra_json" in testo
+    assert "reverse_proxy 127.0.0.1:8001" in testo
+    assert "handle /mcp*" in testo
 
 
 def test_override_locale_esiste_e_non_pubblica() -> None:

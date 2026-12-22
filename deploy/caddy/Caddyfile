@@ -5,7 +5,7 @@
 	servers {
 		timeouts {
 			read_header 10s
-			idle        2m
+			idle 2m
 		}
 	}
 }
@@ -28,6 +28,26 @@
 		reverse_proxy 127.0.0.1:8000 {
 			flush_interval -1
 		}
+	}
+
+	# URL pulito delle offerte: atterra sulla tabella con le facet già attive e
+	# `extra_json` nascosto (docs/datasette_offerteEE.md §1). Direttiva di primo
+	# livello: dentro un blocco `handle` Caddy leggerebbe il primo argomento come
+	# matcher di percorso.
+	redir /offerteEE "/offerteEE/offerte/offerta?_facet=tipo_offerta&_facet=tipo_cliente&_facet=idx_prezzo_energia&_nocol=extra_json" 302
+
+	# Datasette: `handle_path` toglie il prefisso e Datasette lo rimette nei link
+	# tramite `base_url` (senza rimozione i link uscirebbero con il prefisso
+	# doppio).
+	handle_path /offerteEE/* {
+		rate_limit {
+			zone datasette_per_ip {
+				key    {remote_host}
+				events 60
+				window 1m
+			}
+		}
+		reverse_proxy 127.0.0.1:8001
 	}
 
 	handle / {

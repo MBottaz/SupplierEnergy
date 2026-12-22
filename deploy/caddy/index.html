@@ -3,11 +3,11 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Energia — MCP</title>
+  <title>Energia — offerte mercato libero</title>
   <style>
     html,
     body {
-      height: 100%;
+      min-height: 100%;
     }
 
     body {
@@ -25,26 +25,73 @@
       padding: 2rem;
     }
 
+    h1 {
+      font-size: 1.2rem;
+    }
+
+    h2 {
+      font-size: 1rem;
+      margin-top: 2rem;
+    }
+
     a {
       color: inherit;
+    }
+
+    code {
+      background: #1c1b1a;
+      padding: 0.1rem 0.3rem;
     }
   </style>
 </head>
 <body>
   <main>
+    <h1>Energia — offerte del mercato libero elettrico</h1>
+
     <p>
       Questo servizio rende disponibili le offerte pubblicate su
       <a href="https://www.ilportaleofferte.it/portaleOfferte/it/open-data.page">il Portale Offerte</a>
-      e ne migliora l'accessibilità per gli agenti AI tramite un server MCP.
+      (Acquirente Unico, sezione Open data), normalizzate in un unico database,
+      e ne migliora l'accessibilità per le persone e per gli agenti AI.
+    </p>
+
+    <h2>Consultare le offerte</h2>
+
+    <p>
+      Le offerte sono interrogabili all'indirizzo
+      <a href="/offerteEE">energia.firewrks.net/offerteEE</a>:
+      filtri per colonna, facet, ordinamento e paginazione via URL, oppure
+      esportazione JSON e CSV della pagina corrente.
     </p>
 
     <p>
-      Il server è disponibile all'indirizzo
-      <a href="https://energia.firewrks.net/mcp">energia.firewrks.net/mcp</a>.
+      Esempi:
+      <a href="/offerteEE/offerte/offerta?_facet=tipo_offerta&_nocol=extra_json">offerte per tipo</a>,
+      <a href="/offerteEE/offerte/offerta?_facet=idx_prezzo_energia&_nocol=extra_json">offerte indicizzate</a>,
+      <a href="/offerteEE/offerte/offerta.json?_size=5">prime cinque offerte in JSON</a>.
+      Sono consultabili anche componenti di prezzo, condizioni, PUN e parametri
+      regolati. La SQL libera e il download del database non sono disponibili.
+    </p>
+
+    <h2>Agenti AI</h2>
+
+    <p>
+      Per gli agenti il servizio espone un server MCP all'indirizzo
+      <a href="/mcp">energia.firewrks.net/mcp</a>, con ricerca, confronto dei
+      costi e dettaglio delle offerte.
       Se non puoi aggiungerlo da solo, chiedi al tuo proprietario di riferimento di aggiungerlo manualmente.
     </p>
 
     <p>Il servizio è gratuito per un utilizzo moderato.</p>
+
+    <h2>Fonte dei dati</h2>
+
+    <p>
+      Dati: <em>Portale Offerte (Acquirente Unico), sezione Open data</em>,
+      <a href="https://www.ilportaleofferte.it/portaleOfferte/it/open-data.page">ilportaleofferte.it</a>.
+      Le offerte sono riportate come pubblicate dai venditori; i dati del
+      venditore non sono verificati da questo servizio.
+    </p>
 
     <p>
       Per maggiori informazioni, scrivimi a

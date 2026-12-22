@@ -60,6 +60,7 @@ The MCP container must keep its database mount read-only and must not be given a
 
 - `offerte-mcp` is long-running, runs as the non-root `offerte-mcp` user, mounts the database read-only, has a read-only root filesystem with a `tmpfs` for `/tmp`, drops all capabilities, and publishes the MCP port only on the host loopback (`127.0.0.1:${OFFERTE_MCP_PORT:-8000}:8000`). It does not mount the raw directory. Inside the container it listens on `0.0.0.0`, because only then does the published port reach the process: the non-loopback bind is made explicit by `OFFERTE_MCP_CONSENTI_NON_LOOPBACK`, never implicit. A healthcheck runs `python -m offerte.mcp --verifica`.
 - `offerte-etl` is a batch job under the `etl` profile, runs as `offerte-etl`, mounts the database and the dated raw directory read-write, uses `restart: "no"` and exits when the ETL finishes. It is never started by `docker compose up` and is not started by MCP.
+- `offerte-datasette` (production override only, `deploy/compose.prod.yml`) serves the same database read-only through a pinned third-party image at `/offerteEE` (`docs/datasette_offerteEE.md`). It runs as UID `1002` with GID `1000` (the shared `offerte-db` group) so it reads the `0640` database without being root, mounts the database volume read-only, has a read-only root filesystem, publishes `127.0.0.1:8001` on host loopback only, and runs `deploy/datasette/serve.sh`, which holds all settings. It is not part of the `offerte:local` image.
 
 The database volume holds `offerte.db`, its `.new` and `.prev` snapshots, and the `etl.lock` file. The parameter CSV is mounted (not baked into the image): for v1 the current snapshot (`OFFERTE_PARAMETRI_NOME`, default `PO_Parametri_Mercato_Libero_E_20261014.csv`) is updated **manually** by replacing the file on the host. Its filename must keep the `PO_Parametri_..._AAAAMMGG.csv` form because the date is read from it. Automatic parameter download replaces the manual step in the production objective; until then, a stale snapshot is a known, documented limitation, not a silent failure.
 
@@ -71,10 +72,11 @@ docker compose build
 docker compose up -d offerte-mcp
 ```
 
-Run the ETL manually:
+Run the ETL manually, then restart the Datasette surface so it serves the new snapshot (it keeps the replaced file open):
 
 ```bash
 docker compose --profile etl run --rm offerte-etl
+docker compose restart offerte-datasette   # production file only
 ```
 
 ## Deploy and shut down (runbook)
@@ -249,14 +251,15 @@ MCP readiness is `python -m offerte.mcp --verifica`: exit 0 if the database is r
 ## Target host and Caddy (production)
 
 - Target: Netcup VPS, Debian 13, 2 GB RAM / 2 vCore / 60 GB SSD, user `elf`, domain `energia.firewrks.net` with A and AAAA records already set. Automatic security updates, key-based SSH.
-- **Caddy is the only public ingress** (`deploy/compose.prod.yml` + `deploy/caddy/`): public TLS via Let's Encrypt (HTTP-01, so port 80 must be open), the informational homepage at `/`, per-IP rate limiting on `/mcp` only, and 404 for every other path. The MCP port stays published on host loopback only (`127.0.0.1:8000`); the origin is not directly reachable from the Internet. `admin off` in the Caddyfile matters because Caddy runs with `network_mode: host` (real client IPs for the rate limiter), so its admin API must not sit on loopback.
+- **Caddy is the only public ingress** (`deploy/compose.prod.yml` + `deploy/caddy/`): public TLS via Let's Encrypt (HTTP-01, so port 80 must be open), the instruction homepage at `/`, per-IP rate limiting on `/mcp` and `/offerteEE/*`, and 404 for every other path. `/offerteEE` redirects to the Datasette offers table, proxied through `handle_path /offerteEE/*` (the prefix must be stripped so Datasette's `base_url` produces single-prefixed links). The MCP and Datasette ports stay published on host loopback only (`127.0.0.1:8000`, `127.0.0.1:8001`); the origin is not directly reachable from the Internet. `admin off` in the Caddyfile matters because Caddy runs with `network_mode: host` (real client IPs for the rate limiter), so its admin API must not sit on loopback.
 - The MCP server additionally enforces DNS-rebinding protection via `OFFERTE_MCP_ALLOWED_HOSTS` (set to the public domain in production; see `offerte/mcp.py:impostazioni_sicurezza_trasporto`). Without it the SDK protects nothing when bound to `0.0.0.0`.
 - Production `.env` (not committed, `chmod 600`): `COMPOSE_FILE=compose.yml:deploy/compose.prod.yml`, `OFFERTE_DOMAIN`, `ACME_EMAIL` (Let's Encrypt contact, not a secret), `OFFERTE_PARAMETRI_NOME`, and `OFFERTE_MCP_ALLOWED_HOSTS=<domain>`.
 - Updates are manual (`git pull`, build, `up -d`); there is deliberately no auto-deploy polling. Monthly PUN scheduling is deferred by user decision; the daily ETL timer covers offers + parameters only.
 - Separate container users already exist in the image: `offerte-etl` (writes in `/var/lib/offerte`) and `offerte-mcp` (reads the DB). systemd units for the ETL timer use hardening: `NoNewPrivileges`, `ProtectSystem=strict`, `ProtectHome`, `PrivateTmp`, minimal `ReadWritePaths`, `MemoryMax`.
 - VPS persistence: named volumes `offerte-db` / `offerte-raw` by default; host-directory bind mounts (`/var/lib/offerte/db`, `/var/lib/offerte/raw`) via an override are the documented alternative for backup/restore. In both cases the active DB, `.new`, `.prev` and the lock must stay on the same filesystem.
 - Backup: the DB is rebuildable; save at least the configuration and the active/previous database. Raw files are not kept as a functional requirement.
-- `/healthz` is an HTTP route with no authentication and no application data: it returns 200 only when the DB is readable, otherwise 503. It is checked on host loopback (or via `docker compose exec`), not through Caddy (which exposes the homepage and forwards `/mcp`).
+- `/healthz` is an HTTP route with no authentication and no application data: it returns 200 only when the DB is readable, otherwise 503. It is checked on host loopback (or via `docker compose exec`), not through Caddy (which exposes the homepage, forwards `/mcp` and serves `/offerteEE`).
+- ETL timer: after every run, `docker compose restart offerte-datasette`. The Datasette process keeps the replaced database file open, so until the restart `/offerteEE` serves the previous snapshot while MCP already answers from the new one (Datasette has no automatic swap detection; `--immutable` is not used).
 
 ## Connect an MCP client (trial)
 

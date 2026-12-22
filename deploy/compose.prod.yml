@@ -16,6 +16,41 @@ services:
     mem_limit: 1g
     pids_limit: 256
 
+  # Superficie di sola consultazione delle offerte (docs/datasette_offerteEE.md):
+  # stessa `offerte.db` montata in sola lettura, immagine terza fissata per
+  # versione e digest, nessuna SQL libera. Pubblicata solo sul loopback: passa
+  # da Caddy su /offerteEE.
+  offerte-datasette:
+    image: datasetteproject/datasette:0.65.7@sha256:6df4504c1fc76f8439a2deb906f2587c3290b6881bef4a8870b79afd2bf50709
+    init: true
+    restart: unless-stopped
+    # UID `offerte-mcp` (1002) e GID del gruppo `offerte-db` (1000) del volume:
+    # legge il DB 0640 come MCP, senza essere root. L'immagine terza non ha
+    # questi utenti: UID/GID numerici, come da docs/deployment.md.
+    user: "1002:1000"
+    entrypoint: ["/config/serve.sh"]
+    environment:
+      OFFERTE_DB: /var/lib/offerte/db/offerte.db
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - offerte-db:/var/lib/offerte/db:ro
+      - ./deploy/datasette:/config:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/offerte/offerta.json?_size=1').read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
   caddy:
     build:
       context: deploy/caddy

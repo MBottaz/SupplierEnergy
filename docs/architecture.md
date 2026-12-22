@@ -133,24 +133,26 @@ MCP functions (stable names, read-only annotation):
 
 The DB is opened with `file:...?mode=ro` and `PRAGMA query_only=ON`. No function accepts free SQL.
 
+**Exception, contained: read-only browsing with Datasette.** The same `offerte.db` is also published at `/offerteEE` through a pinned Datasette container (`deploy/datasette/`, `docs/datasette_offerteEE.md`), for people and for agents that need to inspect the offers table directly. It is not a second agent interface with its own rules: it is browsing over the same file, with no free SQL, no database download and no operational tables. The containment is entirely configuration — `default_allow_sql`, `allow_download` and `allow_csv_stream` off, `etl_run` denied, row and time limits — so any change to the rules above requires changing that configuration too.
+
 Stack: Python, the official `mcp` SDK (FastMCP) with streamable HTTP transport, `uv`, pinned versions; verify the current SDK and MCP specification documentation before implementing.
 
 ## 11. Public access and rate limiting
 
 The MCP server is intentionally public and implements no authentication, API key, OAuth, session or credential handling. The private mode uses the same process and the same Compose setup but publishes MCP on loopback only.
 
-When the service is public, Caddy is the only ingress: it terminates public TLS, applies per-IP rate limiting on `/mcp` only, and returns 404 for every other path. No application-level rate limiter or Redis is added. The server stays stateless; it logs no consumption parameters and no data not needed for diagnosis. `/healthz` requires no authentication and returns only DB readiness (reachable directly on host loopback, not through Caddy).
+When the service is public, Caddy is the only ingress: it terminates public TLS, applies per-IP rate limiting on `/mcp` and on `/offerteEE/*`, and returns 404 for every other path. No application-level rate limiter or Redis is added. The server stays stateless; it logs no consumption parameters and no data not needed for diagnosis. `/healthz` requires no authentication and returns only DB readiness (reachable directly on host loopback, not through Caddy).
 
-**Path B — Caddy at the edge (locked, revised).** The user chose Caddy over the previously locked Cloudflare Tunnel path because the domain (`energia.firewrks.net`) is not on Cloudflare and a named Tunnel would require moving its DNS there. Caddy (Compose service in `deploy/compose.prod.yml`, built from `deploy/caddy/`) terminates TLS via Let's Encrypt, rate-limits `/mcp` per IP, and proxies only that path to `127.0.0.1:8000` on the host. The ETL, the SQLite file and the Python MCP server all run on the host unchanged. Cloudflare Workers/D1/Durable Objects/R2 are not used (previous rationale unchanged). The temporary-Tunnel trial described in earlier revisions remains only a local debugging option; production ingress is Caddy on the own subdomain.
+**Path B — Caddy at the edge (locked, revised).** The user chose Caddy over the previously locked Cloudflare Tunnel path because the domain (`energia.firewrks.net`) is not on Cloudflare and a named Tunnel would require moving its DNS there. Caddy (Compose service in `deploy/compose.prod.yml`, built from `deploy/caddy/`) terminates TLS via Let's Encrypt, rate-limits `/mcp` per IP, and proxies only that path to `127.0.0.1:8000` on the host. The ETL, the SQLite file and the Python MCP server all run on the host unchanged. Datasette for `/offerteEE` is the only additional published surface: same database volume mounted read-only, loopback port `8001`, per-IP rate limiting and a prefix-preserving proxy path that keeps Datasette's links under `/offerteEE`. Cloudflare Workers/D1/Durable Objects/R2 are not used (previous rationale unchanged). The temporary-Tunnel trial described in earlier revisions remains only a local debugging option; production ingress is Caddy on the own subdomain.
 
 ## 12. Security checklist
 
 - Download from allowlist only, HTTPS, size and timeout limits; hardened XML parser.
 - DB swap only after validation; the active DB is never touched on error.
-- Read-only interfaces; no free SQL; inputs with hard limits; queries time-bounded (progress-handler deadline in `offerte.db`).
+- Read-only interfaces; no free SQL; inputs with hard limits; queries time-bounded (progress-handler deadline in `offerte.db`, `sql_time_limit_ms` in Datasette); no database download.
 - No application authentication; per-IP rate limiting at the gateway and no consumption data in logs.
 - Seller text sanitized and marked as untrusted.
-- Origin unreachable unless through Caddy (`/mcp` only; direct `8000` stays bound to host loopback).
+- Origin unreachable unless through Caddy (`/mcp` and `/offerteEE/*` only; direct `8000` and `8001` stay bound to host loopback).
 - Errors with no internal detail.
 
 ## 13. Verification

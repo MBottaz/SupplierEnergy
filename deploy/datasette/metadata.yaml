@@ -1,0 +1,31 @@
+# Metadati Datasette per `offerte.db` (docs/datasette_offerteEE.md).
+# Datasette 0.65 non accetta un file di configurazione: le impostazioni sono
+# in `serve.sh`, qui stanno solo metadati e permessi.
+title: Offerte energia — mercato libero
+description: >-
+  Offerte del mercato libero elettrico italiano, normalizzate dal Portale
+  Offerte (Acquirente Unico), sezione Open data.
+source: Portale Offerte (Acquirente Unico), sezione Open data
+source_url: https://www.ilportaleofferte.it/portaleOfferte/it/open-data.page
+about: Energia — energia.firewrks.net
+about_url: https://energia.firewrks.net/
+databases:
+  offerte:
+    tables:
+      # Interni operativi dell'ETL: negati anche all'URL diretto.
+      etl_run:
+        allow: false
+      offerta:
+        sort: nome
+        description: >-
+          Una riga per offerta (venditore + codice offerta). I prezzi stanno in
+          `componente`, le condizioni in `condizione`.
+      componente:
+        description: >-
+          Componenti di prezzo in formato long: una riga per fascia (F1/F2/F3)
+          più le quote fisse. `prezzo` è espresso in `unita_misura`.
+      parametro:
+        description: >-
+          Parametri regolati dal CSV del Portale Offerte, pubblicati come sono:
+          il CSV non riporta le unità di misura, quindi `valore` è una stringa
+          senza unità (docs/open_questions.md, domanda 4).

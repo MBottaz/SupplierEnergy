@@ -1,6 +1,10 @@
 # Comandi di sviluppo. `just check` è il comando unico di verifica.
 set shell := ["bash", "-uc"]
 
+# Immagine Datasette per la superficie /offerteEE, fissata per versione e digest
+# (la stessa di deploy/compose.prod.yml).
+datasette_image := "datasetteproject/datasette:0.65.7@sha256:6df4504c1fc76f8439a2deb906f2587c3290b6881bef4a8870b79afd2bf50709"
+
 default: check
 
 # Solo i test.
@@ -50,6 +54,13 @@ etl-pun:
 # Carica il PUN mensile da un CSV locale: just etl-pun-file PERCORSO.
 etl-pun-file FILE:
     uv run python -m etl pun --db build/offerte.db --file "{{FILE}}"
+
+# Serve build/offerte.db con Datasette su 127.0.0.1:8001 (verifica locale di /offerteEE).
+datasette-locale:
+    docker run --rm -p 127.0.0.1:8001:8001 \
+        -v "{{justfile_directory()}}/build:/var/lib/offerte/db:ro,z" \
+        -v "{{justfile_directory()}}/deploy/datasette:/config:ro,z" \
+        --entrypoint /config/serve.sh {{datasette_image}}
 
 # Lint + tipi + test.
 check: lint format-check types test

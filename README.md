@@ -25,7 +25,7 @@ The XML parser is streaming and hardened against DTD/external entities. Unknown 
 | `tests/` | Unit and integration tests, including XML security, ETL swap cases, MCP tool discovery, and an MCP stdio integration test with the official client. |
 | `docs/` | Architecture, the `cerca_offerte` contract, XML validation, deployment, open questions and the roadmap. See `docs/index.md`. |
 | `compose.yml` | Docker Compose services `offerte-mcp` and `offerte-etl`, from the single image. |
-| `deploy/` | Deployment configuration and `compose.local.yml`, the fixture override without named volumes or network. |
+| `deploy/` | Deployment configuration, `compose.local.yml` (fixture override without named volumes or network), `caddy/` (TLS, homepage, `/mcp` and `/offerteEE` routing) and `datasette/` (settings and metadata of the `/offerteEE` surface). |
 | `build/` | Local generated database files; ignored by Git. |
 | `raw/` | Local dated XML downloads; ignored by Git. |
 
@@ -163,6 +163,19 @@ docker compose -f compose.yml -f deploy/compose.local.yml up --build offerte-mcp
 docker compose -f compose.yml -f deploy/compose.local.yml run --rm offerte-etl
 ```
 
+Serve the offers to people and agents as a browsable table at `/offerteEE`, from the same database, in a pinned Datasette container (production override; settings in `deploy/datasette/serve.sh`):
+
+```bash
+# local check against the fixture (build/offerte.db), no Compose, no Caddy
+just datasette-locale
+curl -i http://127.0.0.1:8001/offerte/offerta.json?_size=1
+
+# production (Compose with the prod override)
+docker compose up -d offerte-datasette
+```
+
+Datasette is read-only browsing only: free SQL, database download and the `etl_run` table are denied, rows and time are bounded (`docs/datasette_offerteEE.md`). It keeps the database file open, so after every ETL run restart it: `docker compose restart offerte-datasette`.
+
 Stop the service, keeping the data volume:
 
 ```bash
@@ -170,8 +183,8 @@ docker compose stop offerte-mcp     # stop the service, keep the container and t
 docker compose down                 # stop and remove the containers, keep the named volumes
 ```
 
-The full deploy and shut-down runbook for a local machine and for the VPS (build, ETL, verify, Tunnel, update, backup, teardown, host-directory persistence) is in `docs/deployment.md`. The image, the Compose service details, the runtime layout and the lock/readiness behaviour are there too. Deployment follows Path B (Caddy at the edge, Python at the origin; see `docs/roadmap.md`): Caddy terminates public TLS on the own subdomain (`energia.firewrks.net`), serves the informational homepage from `deploy/caddy/index.html`, rate-limits `/mcp` per IP and proxies that path to the loopback MCP port (`deploy/compose.prod.yml`). Deployments are manual: after pulling changes, rebuild the Caddy image and recreate the services as described in `docs/deployment.md`.
+The full deploy and shut-down runbook for a local machine and for the VPS (build, ETL, verify, Tunnel, update, backup, teardown, host-directory persistence) is in `docs/deployment.md`. The image, the Compose service details, the runtime layout and the lock/readiness behaviour are there too. Deployment follows Path B (Caddy at the edge, Python at the origin; see `docs/roadmap.md`): Caddy terminates public TLS on the own subdomain (`energia.firewrks.net`), serves the informational homepage from `deploy/caddy/index.html`, rate-limits `/mcp` and `/offerteEE/*` per IP and proxies those paths to the loopback MCP (`8000`) and Datasette (`8001`) ports (`deploy/compose.prod.yml`). Deployments are manual: after pulling changes, rebuild the Caddy image and recreate the services as described in `docs/deployment.md`.
 
 ## Documentation
 
-Start from `docs/index.md`: `architecture.md` (design and data model), `cerca_offerte_contract.md` (tool contract), `xml_validation.md` (validation of the real XML), `deployment.md` (image, Compose, VPS), `open_questions.md` (unresolved points) and `roadmap.md` (objectives and tasks still to implement).
+Start from `docs/index.md`: `architecture.md` (design and data model), `cerca_offerte_contract.md` (tool contract), `xml_validation.md` (validation of the real XML), `deployment.md` (image, Compose, VPS), `datasette_offerteEE.md` (the `/offerteEE` surface), `open_questions.md` (unresolved points) and `roadmap.md` (objectives and tasks still to implement).

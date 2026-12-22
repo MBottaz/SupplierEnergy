@@ -1,5 +1,5 @@
 # Deployment
 
-This folder holds the deployment configuration only. `compose.local.yml` is the local fixture override (bind-mounts `build/`, no named volumes, no network downloads).
+This folder holds the deployment configuration only. `compose.local.yml` is the local fixture override (bind-mounts `build/`, no named volumes, no network downloads). `compose.prod.yml` is the production override (resource limits, Caddy, the pinned Datasette service for `/offerteEE`). `caddy/` holds the Caddyfile, the image that adds the rate-limit plugin and the instruction homepage. `datasette/` holds the `/offerteEE` settings (`serve.sh`) and metadata (`metadata.yaml`).
 
 The image, the Compose services, the runtime layout and the target VPS are documented in `../docs/deployment.md`.
