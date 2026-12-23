@@ -61,7 +61,7 @@ services:
     volumes:
       - offerte-db:/var/lib/offerte/db
       - offerte-raw:/var/lib/offerte/raw
-      - ${OFFERTE_PARAMETRI_DIR:-./docs}:/var/lib/offerte/parametri:ro
+      - ${OFFERTE_PARAMETRI_DIR:-./data}:/var/lib/offerte/parametri:ro
     command: ["-m", "etl", "scarica"]
 
 volumes:

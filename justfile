@@ -38,14 +38,14 @@ etl-fixture:
 etl-reale:
     uv run python -m etl locale --db build/offerte.db \
         --raw raw/2026-10-14/PO_Offerte_E_MLIBERO_20261014.xml \
-        --parametri docs/PO_Parametri_Mercato_Libero_E_20261014.csv \
+        --parametri data/PO_Parametri_Mercato_Libero_E_20261014.csv \
         --snapshot 2026-10-14
 
 # Scarica l'XML open data del giorno e carica il DB (usa la rete).
 etl-scarica:
     uv run python -m etl scarica --db build/offerte.db \
         --raw-dir raw \
-        --parametri docs/PO_Parametri_Mercato_Libero_E_20261014.csv
+        --parametri data/PO_Parametri_Mercato_Libero_E_20261014.csv
 
 # Scarica il file "Prezzi storici" e aggiorna il PUN mensile nel DB (usa la rete).
 etl-pun:

@@ -18,7 +18,7 @@ from etl.parametri import (
 )
 
 FIXTURE = Path(__file__).parent / "fixtures" / "PO_Parametri_Mercato_Libero_E_20261014.csv"
-REALE = Path(__file__).parent.parent / "docs" / "PO_Parametri_Mercato_Libero_E_20261014.csv"
+REALE = Path(__file__).parent.parent / "data" / "PO_Parametri_Mercato_Libero_E_20261014.csv"
 
 
 @pytest.fixture
@@ -89,7 +89,7 @@ def test_obbligatori_mancanti(tmp_path: Path, conn: sqlite3.Connection) -> None:
 
 def test_file_reale_dei_parametri(conn: sqlite3.Connection) -> None:
     if not REALE.exists():
-        pytest.skip("CSV dei parametri non presente in docs/")
+        pytest.skip("CSV dei parametri non presente in data/")
 
     esito = carica_parametri(conn, REALE)
     assert esito.n_parametri == 100

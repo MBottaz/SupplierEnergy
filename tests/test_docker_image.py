@@ -26,5 +26,5 @@ def test_dockerfile_usa_lockfile_e_runtime_minimale() -> None:
 def test_dockerignore_esclude_sorgenti_locali_e_tool_di_sviluppo() -> None:
     contenuto = DOCKERIGNORE.read_text(encoding="utf-8").splitlines()
 
-    for escluso in (".git", ".venv", "build/", "raw/", "tests/", "docs/"):
+    for escluso in (".git", ".venv", "build/", "raw/", "tests/", "docs/", "data/"):
         assert escluso in contenuto
