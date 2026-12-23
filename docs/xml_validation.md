@@ -1,6 +1,7 @@
 # Validation of the real XML
 
-Summary (aggregates only, no raw data) of the first load of the full open-data XML (ETL objective, completed).
+Aggregate facts about the real open-data XML loaded by the ETL (no raw data).
+Regenerate this document when the parser or the schema changes.
 
 ## How it was produced
 
@@ -8,7 +9,7 @@ Summary (aggregates only, no raw data) of the first load of the full open-data X
 |---|---|
 | File | `raw/2026-10-14/PO_Offerte_E_MLIBERO_20261014.xml` (20.7 MB) |
 | SHA-256 | `7de4c0df3fc0dcc22589a4d28e43ac09dd75ed088bdad3da2af1e3f27f627dee` |
-| Parameters | `docs/PO_Parametri_Mercato_Libero_E_20261014.csv` — SHA-256 `801bb798d551656be3e7e9db45431d81fc0bb5df147dfb4f94b722e577e639d0` |
+| Parameters | `data/PO_Parametri_Mercato_Libero_E_20261014.csv` — SHA-256 `801bb798d551656be3e7e9db45431d81fc0bb5df147dfb4f94b722e577e639d0` |
 | Reference track | SII, "Trasmissione Offerte Mercato Retail" v5.0, 15/12/2025, §7 (in `etl/codifiche.py`) |
 | Command | `just etl-reale` (≈5 s) |
 
@@ -101,18 +102,18 @@ No duplicated `(piva, cod_offerta)` key and no offer without a key in the file: 
 646 offers with `tipo_offerta = 01`. Compared with variable ones:
 
 - 630 out of 646 have no `RiferimentiPrezzoEnergia` (no index): the price is in the components, `macroarea 04` (energy price) with `unita_misura 03` (€/kWh) — 667 rows — and `macroarea 02` (energy charge) 192 rows;
-- 16 fixed offers still have an index (12/01/08): a mixed representation, to be handled in phase 4 as indexed (the index is there);
+- 16 fixed offers still have an index (12/01/08): a mixed representation (Q5);
 - like variable ones, fixed offers have fixed charges (`macroarea 01`, `unita_misura 01`) and FER/green components (`macroarea 06`);
 - `fascia` absent in 718 component rows of fixed offers (single price) and set in 1,280 (fixed offers with a per-band price, including two-rate 91 and Peak/OffPeak 07/08);
 - the only `04` (mixed) offer has two rows with `TIPO_PREZZO` (01/02) in the intervals, as the track provides only for `TIPO_OFFERTA = 04`.
 
 ## 10. Consequences
 
-- The schema of §6 holds without changes: no new field is mandatory for the phase-A calculation, which can read `componente` by macroarea/fascia and `extra_json` for the band structure (`TIPOLOGIA_FASCE`) and the duration.
-- Out of the data model (and therefore out of the calculation until the user asks): discounts, zones, additional products/services, power/consumption characteristics, regulated components chosen by the seller.
-- Phase 4 must handle: offers without an index, offers with several indexes, components without a band (single price), bands 91/07/08 and `durata = -1`.
-
-## 11. Open questions that emerged
-
-- `TIPO_DISPACCIAMENTO = 03` (12 variable offers, all with `data_fine` in 2026 or a sentinel) is not defined in track v5.0: a legacy code or a seller typo. It is not an unknown path (the field is known) but the value has no official decoding: noted in `docs/open_questions.md`.
-- The 16 fixed offers with an index and the single mixed one must be clarified with the user before calculating their cost.
+- The schema of §6 holds: a calculation can read `componente` by
+  macroarea/fascia and `extra_json` for the band structure (`TIPOLOGIA_FASCE`)
+  and the duration.
+- Out of the data model: discounts, zones, additional products/services,
+  power/consumption characteristics, regulated components chosen by the seller.
+- Handling `TIPO_DISPACCIAMENTO = 03`, fixed offers with an index, the mixed
+  offer and `TIPOLOGIA_FASCE` is tracked in `docs/open_questions.md` (Q2, Q5,
+  Q11) and in the cards of `docs/todo/`.

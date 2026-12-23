@@ -28,4 +28,4 @@ databases:
         description: >-
           Parametri regolati dal CSV del Portale Offerte, pubblicati come sono:
           il CSV non riporta le unità di misura, quindi `valore` è una stringa
-          senza unità (docs/open_questions.md, domanda 4).
+          senza unità (docs/open_questions.md, Q3).

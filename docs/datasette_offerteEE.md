@@ -1,11 +1,11 @@
 # Publishing the offers with Datasette: `energia.firewrks.net/offerteEE`
 
-Implemented: the electricity offers table is published through Datasette at the
-clean sub-path **`/offerteEE`** of the existing public domain. The MCP server
+The electricity offers table is published through Datasette at the clean
+sub-path **`/offerteEE`** of the public domain. The MCP server
 (`energia.firewrks.net/mcp`) is unchanged: Datasette is an additional read-only
 surface over the same SQLite file.
 
-Related: `docs/architecture.md` (§3, §10–§11), `docs/deployment.md`,
+Related: `docs/architecture.md` (§3, §9–§10), `docs/deployment.md`,
 `docs/cerca_offerte_contract.md`, `docs/open_questions.md`.
 
 ## 1. URL layout
@@ -20,19 +20,13 @@ The homepage is the index; `/offerteEE` is the table to query.
 | `https://energia.firewrks.net/offerteEE/offerte/<other-table>` | The remaining tables (`componente`, `condizione`, `codifica`, `pun`, `parametro`), reachable but not advertised from the homepage. |
 
 The redirect lives in Caddy, so no Datasette template or plugin override is
-needed, and Datasette's own links stay under `/offerteEE` through the
-`base_url` setting. The database slug in the URL comes from the file name, so
-the ETL file must stay `offerte.db` (→ slug `offerte`).
-
-**Future gas offers** follow the same pattern with no redesign: a second
-database file `gas.db` (table also named `offerta`, slug `gas`) passed to the
-same Datasette process, a Caddy `redir /gasEE → /gasEE/gas/offerta`, and a link
-from the homepage. The only change to `deploy/datasette/serve.sh` is the
-additional file argument. Nothing about gas is implemented now.
+needed, and Datasette's own links stay under `/offerteEE` through the `base_url`
+setting. The database slug in the URL comes from the file name, so the ETL file
+must stay `offerte.db` (→ slug `offerte`).
 
 ## 2. Free SQL: the explicit decision
 
-`docs/architecture.md` §10/§12 say MCP is the only agent interface and no tool
+`docs/architecture.md` §9/§11 say MCP is the only agent interface and no tool
 accepts free SQL. Datasette is an **exception for read-only table browsing
 only**, contained by configuration (`deploy/datasette/serve.sh`, pinned image):
 
@@ -48,13 +42,12 @@ only**, contained by configuration (`deploy/datasette/serve.sh`, pinned image):
 
 With `default_allow_sql=off`, table browsing, facets, column filters, sorting,
 pagination and JSON/CSV export still work — the "queryable via URL" behaviour —
-without anonymous free SQL. The exception is recorded in `docs/architecture.md`
-§10–§11.
+without anonymous free SQL.
 
 Other posture: DB mounted read-only, no authentication (as with MCP), per-IP
 rate limiting at Caddy on `/offerteEE/*`, seller text stays HTML-escaped by
 default (no raw-HTML plugins), no consumption data in logs. The container runs
-as UID (`1002`) and GID (`1000`, the shared `offerte-db` group) of the database
+as UID `1002` and GID `1000` (the shared `offerte-db` group) of the database
 volume, with a read-only root filesystem, all capabilities dropped and no
 `new privileges`.
 
@@ -68,20 +61,19 @@ Same `offerte.db` the MCP server reads; restrictions live in
   the Caddy redirect, because Datasette 0.65 has no per-table facet
   configuration.
 - **Reachable, not advertised:** `componente`, `condizione`, `codifica`, `pun`,
-  `parametro`; the metadata carries a short description, including the note
-  that parameter values are published as-is because the CSV has no units (open
-  question 4).
+  `parametro`; the metadata carries a short description, including the note that
+  parameter values are published as-is because the CSV has no units (Q3).
 - **Denied:** `etl_run` (operational internals) via `allow: false` in the
   metadata → `403` on the direct URL.
 - **Hidden by default:** `extra_json` (raw unknown XML paths / discount
-  fragments, open question 7) through `_nocol=extra_json` in the landing
-  redirect. Datasette 0.65 has no column configuration, so a hand-written
-  `.../offerta` URL without `_nocol` still shows the column.
+  fragments, Q6) through `_nocol=extra_json` in the landing redirect. Datasette
+  0.65 has no column configuration, so a hand-written `.../offerta` URL without
+  `_nocol` still shows the column.
 - Source cited in the metadata and on the homepage: *Portale Offerte (Acquirente
   Unico), sezione Open data*.
 
-Canned queries and FTS text search are deliberately out: table filters cover
-the need. Revisit only if asked.
+Canned queries and FTS text search are deliberately out: table filters cover the
+need.
 
 ## 4. Deployment
 
@@ -101,9 +93,9 @@ offerte-datasette:
 ```
 
 `deploy/datasette/serve.sh` is the single place holding the settings (Compose
-and the local run both use it). Datasette 0.65 has **no configuration file**:
-its `--config` option is the deprecated `name:value` setting form, so all
-settings are `--setting` flags in that script.
+and the local run both use it). Datasette 0.65 has **no configuration file**: its
+`--config` option is the deprecated `name:value` setting form, so all settings
+are `--setting` flags in that script.
 
 Caddy route order in `deploy/caddy/Caddyfile`:
 
@@ -127,10 +119,10 @@ Two details that matter:
   `302`).
 
 **ETL swap:** the ETL atomically replaces `offerte.db`, but Datasette keeps the
-old file open: after a run it keeps serving the previous snapshot (verified —
-row count unchanged until restart). Every ETL run must therefore be followed by
-`docker compose restart offerte-datasette`; this is part of the ETL timer
-procedure in `docs/deployment.md`. `--immutable` is not used.
+old file open: after a run it keeps serving the previous snapshot (row count
+unchanged until restart). Every ETL run must therefore be followed by
+`docker compose restart offerte-datasette` (TD2, `docs/deployment.md`).
+`--immutable` is not used.
 
 **Local run (no Compose):**
 
@@ -142,35 +134,3 @@ curl -i http://127.0.0.1:8001/offerte/offerta.json?_size=1
 Without the Caddy prefix, the redirect is not exercised: request the table
 directly (`/offerte/offerta`, not `/offerteEE/offerte/offerta`), because
 Datasette rewrites prefixed paths as if the proxy had stripped them.
-
-## 5. Verification performed
-
-Against the pinned image and `build/offerte.db`, with Datasette behind Caddy
-(`caddy validate` plus a local mirror of the routes):
-
-| Check | Result |
-|---|---|
-| `/` homepage, link to `/offerteEE`, `/mcp` unchanged, unknown path | `200`, `200`, `502` (no MCP in the test), `404` |
-| `/offerteEE` | `302` to the offers table with facets, landing `200` |
-| Table HTML, `.json`, `.csv`, static assets, sort/facet links | `200`, single `/offerteEE` prefix in generated links |
-| `?_facet=tipo_offerta` in `.json` | structured results |
-| `?sql=select+1`, `?_where=1=1`, `offerte.db`, `offerte/etl_run` | `403` |
-| `.csv?_stream=1` | `400` |
-| `_size=1000` | `400` (`_size` must be ≤ 200) |
-| `sql_time_limit_ms` (test run with SQL enabled: recursive CTE) | cut off at 2 s |
-| `<script>` in a seller description | rendered escaped (`&lt;script&gt;`) |
-| write into the DB mount | `Read-only file system` |
-| rate limiting | `429` after the per-IP burst |
-| ETL swap | old snapshot until `docker compose restart offerte-datasette` |
-
-## 6. Acceptance criteria
-
-- `https://energia.firewrks.net/` explains the service and links to
-  `/offerteEE` and `/mcp`, with the Portale Offerte citation.
-- `https://energia.firewrks.net/offerteEE` lands on the offers table;
-  `.../offerta.json?_facet=tipo_offerta` returns structured results.
-- Arbitrary SQL, DB-file download and `etl_run` access are refused; seller text
-  is escaped; rate limiting engages under load.
-- After a real ETL run the table serves the new snapshot, restarting the
-  service as documented.
-- `just check` passes (configuration-only change, no Python test moves).

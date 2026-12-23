@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Permanent rules for any agent working in this repository. The documentation index is `docs/index.md`; what is implemented, the commands and the current state are in `README.md`.
+Permanent rules for any agent working in this repository. The documentation index is `docs/index.md`; the documentation workflow is in `docs/AGENTS.md`; what is implemented, the commands and the current state are in `README.md`.
 
 ## Scope
 
@@ -19,13 +19,14 @@ Pipeline that downloads the Italian free-market electricity offers (XML), the re
 
 ## Where to check, where to save
 
-- `docs/index.md` — index of all documentation.
-- `docs/architecture.md` — stable design, data model, interfaces: align the code to it.
-- `docs/cerca_offerte_contract.md` — contract of the `cerca_offerte` function and MCP tool.
-- `docs/xml_validation.md` — aggregate facts about the real XML; regenerate it when parser or schema changes.
-- `docs/deployment.md` — image, Compose services, runtime layout and target deployment.
-- `docs/open_questions.md` — unresolved codes, formulas, sources and terms of use; add here, never guess.
-- `docs/roadmap.md` — objectives and operational tasks still to implement.
+- `docs/index.md` — index of all documentation: current design and reference,
+  `docs/open_questions.md`, `docs/todo/index.md` (priority-ordered cards) and
+  `docs/done/`.
+- `docs/AGENTS.md` — how `docs/` is organised and updated (cards, todo/done,
+  open questions, technical debt). Read it before creating or moving a doc.
+- `docs/architecture.md` — design of what exists, interfaces: align the code to it.
+- `docs/open_questions.md` — unresolved codes, formulas, sources, terms of use
+  and technical debt; add here, never guess.
 - `README.md` — what is implemented, commands and current state.
 
 ## How you work

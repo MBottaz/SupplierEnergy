@@ -23,7 +23,8 @@ The XML parser is streaming and hardened against DTD/external entities. Unknown 
 | `etl/pun.py` | Monthly PUN from the Portale Offerte "Prezzi storici" CSV (`PUN_MENSILE` series); it accumulates across database rebuilds. |
 | `offerte/` | Single non-ETL package: read-only query and calculation library plus the MCP server (`offerte.mcp`). A CLI, if added, is local-only debugging support and is not an agent or production interface. `offerte.db` is the only read-only database entry point (`mode=ro` plus `PRAGMA query_only=ON`); `offerte.ricerca.cerca_offerte` is the shared application search function; `offerte.mcp` exposes it with structured errors; transport stdio (default) or local streamable HTTP bound to loopback. |
 | `tests/` | Unit and integration tests, including XML security, ETL swap cases, MCP tool discovery, and an MCP stdio integration test with the official client. |
-| `docs/` | Architecture, the database reference, the `cerca_offerte` contract, XML validation, deployment, open questions and the roadmap. See `docs/index.md`. |
+| `docs/` | Current design and reference (`architecture.md`, `database.md`, `cerca_offerte_contract.md`, `xml_validation.md`, `deployment.md`, `datasette_offerteEE.md`), `open_questions.md`, `todo/` (priority-ordered cards) and `done/`. Index: `docs/index.md`; workflow: `docs/AGENTS.md`. |
+| `data/` | Reference parameter CSV snapshot (`PO_Parametri_Mercato_Libero_E_...csv`) mounted into the ETL and updated manually. |
 | `compose.yml` | Docker Compose services `offerte-mcp` and `offerte-etl`, from the single image. |
 | `deploy/` | Deployment configuration, `compose.local.yml` (fixture override without named volumes or network), `caddy/` (TLS, homepage, `/mcp` and `/offerteEE` routing) and `datasette/` (settings and metadata of the `/offerteEE` surface). |
 | `build/` | Local generated database files; ignored by Git. |
@@ -55,7 +56,7 @@ Load the small checked-in fixture into `build/offerte.db`:
 just etl-fixture
 ```
 
-Load a previously downloaded complete XML and its parameter CSV. This expects `raw/2026-10-14/PO_Offerte_E_MLIBERO_20261014.xml` and `docs/PO_Parametri_Mercato_Libero_E_20261014.csv`:
+Load a previously downloaded complete XML and its parameter CSV. This expects `raw/2026-10-14/PO_Offerte_E_MLIBERO_20261014.xml` and `data/PO_Parametri_Mercato_Libero_E_20261014.csv`:
 
 ```bash
 just etl-reale
@@ -74,7 +75,7 @@ just etl-pun                          # downloads the Portale Offerte CSV
 just etl-pun-file path/to/prezzi.csv  # loads a file already downloaded
 ```
 
-The network command still takes the parameter CSV from `docs/`; check `justfile` before using it with a different snapshot. The ETL can also be run directly; commands print structured JSON, and a failed validation leaves the active database unchanged and returns a non-zero exit code:
+The network command still takes the parameter CSV from `data/`; check `justfile` before using it with a different snapshot. The ETL can also be run directly; commands print structured JSON, and a failed validation leaves the active database unchanged and returns a non-zero exit code:
 
 ```bash
 uv run python -m etl locale \
@@ -183,8 +184,8 @@ docker compose stop offerte-mcp offerte-datasette caddy   # keep the containers 
 docker compose down                 # stop and remove the containers, keep the named volumes
 ```
 
-The full deploy and shut-down runbook for a local machine and for the VPS (build, ETL, verify, Tunnel, update, backup, teardown, host-directory persistence) is in `docs/deployment.md`. The image, the Compose service details, the runtime layout and the lock/readiness behaviour are there too. Deployment follows Path B (Caddy at the edge, Python at the origin; see `docs/roadmap.md`): Caddy terminates public TLS on the own subdomain (`energia.firewrks.net`), serves the informational homepage from `deploy/caddy/index.html`, rate-limits `/mcp` and `/offerteEE/*` per IP and proxies those paths to the loopback MCP (`8000`) and Datasette (`8001`) ports (`deploy/compose.prod.yml`). Deployments are manual: after pulling changes, rebuild the Caddy image and recreate the services as described in `docs/deployment.md`.
+The full deploy and shut-down runbook for a local machine and for the VPS (build, ETL, verify, update, backup, teardown, host-directory persistence) is in `docs/deployment.md`. The image, the Compose service details, the runtime layout and the lock/readiness behaviour are there too. Caddy is the only public ingress: it terminates public TLS on `energia.firewrks.net`, serves the informational homepage from `deploy/caddy/index.html`, rate-limits `/mcp` and `/offerteEE/*` per IP and proxies those paths to the loopback MCP (`8000`) and Datasette (`8001`) ports (`deploy/compose.prod.yml`). Deployments are manual: after pulling changes, rebuild the Caddy image and recreate the services as described in `docs/deployment.md`.
 
 ## Documentation
 
-Start from `docs/index.md`: `architecture.md` (design and data model), `database.md` (tables, columns, possible values and relationships), `cerca_offerte_contract.md` (tool contract), `xml_validation.md` (validation of the real XML), `deployment.md` (image, Compose, VPS), `datasette_offerteEE.md` (the `/offerteEE` surface), `open_questions.md` (unresolved points) and `roadmap.md` (objectives and tasks still to implement).
+Start from `docs/index.md`: `architecture.md` (design and data model), `database.md` (tables, columns, possible values and relationships), `cerca_offerte_contract.md` (tool contract), `xml_validation.md` (validation of the real XML), `deployment.md` (image, Compose, VPS), `datasette_offerteEE.md` (the `/offerteEE` surface) and `open_questions.md` (unresolved points and technical debt). Pending work is in `docs/todo/index.md` (cards in priority order); implemented cards move to `docs/done/`. The documentation workflow for agents is in `docs/AGENTS.md`.

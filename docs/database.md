@@ -226,7 +226,7 @@ WHERE EXISTS (SELECT 1 FROM json_each(offerta.extra_json, '$."offerta/ZoneOffert
 
 `TIPOLOGIA_FASCE` is the one high-value key not in `codifica`: it describes the
 band structure of an offer (`01`, `03`, `07`, `91` observed) and has no official
-decoding yet — see `docs/open_questions.md`.
+decoding yet — see `docs/open_questions.md` (Q11).
 
 ## 8. `parametro` — regulated parameters
 
@@ -244,7 +244,7 @@ Names follow a pattern: component prefix (`acc`, `arim`, `asos`, `dis`, `iva`,
 `pcv`, …), customer category (`_d` domestic, `_nd` non-domestic, `_a` all,
 `_dr`/`_dnr`, `_b1`…`_b6`) and type (`_c` energy, `_f` fixed charge, `_p` power).
 **The unit is not in the file** and is deliberately not inferred from the name;
-the metadata arrives in phase B (`docs/architecture.md` §7).
+see Q3 and `docs/todo/parametri-metadati.md`.
 
 ## 9. `pun` — the market index
 
@@ -255,10 +255,10 @@ which, so a monthly and a daily series never collide.
 | --- | --- | --- | --- |
 | `data` | TEXT | no | Day, `YYYY-MM-DD` |
 | `valore_eur_mwh` | REAL | yes | PUN in €/MWh |
-| `serie` | TEXT | no | `PUN_MENSILE` (one value per month, current, updated by `python -m etl pun`) · `PUN_GIORNALIERO` (GME daily, planned only) |
+| `serie` | TEXT | no | `PUN_MENSILE` (one value per month, updated by `python -m etl pun`) |
 
-Empty in this snapshot: the offers are loaded, the PUN is not. `PUN_MENSILE`
-rows carry the first day of the month to which the monthly average refers.
+`PUN_MENSILE` rows carry the first day of the month to which the monthly
+average refers. The table is empty until `python -m etl pun` has been run.
 
 ## 10. `etl_run` — the run log
 
