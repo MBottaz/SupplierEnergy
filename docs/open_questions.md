@@ -5,45 +5,34 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
 
 ## Open questions
 
-- **Q1. URL and schedule of the parameters CSV.** The XML has an official URL
-  (CLI default), the CSV does not: the local file in `data/` is loaded. The
-  publication frequency and the exact reference date handling are also needed
-  for automatic download. The Open Data page links a dated CSV URL
-  (`.../opendata/csv/parametriML/AAAA_MM/PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv`);
-  the date in the filename is the reference.
-- **Q2. `TIPO_DISPACCIAMENTO = 03`** (12 variable offers). Track v5.0 does not
-  define the code: legacy or common seller typo? Decide whether to ignore it or
-  map it to "other" in the calculation.
-- **Q3. BTA mapping and parameter units.** `_b1`…`_b6` → customer power/use and
-  the units of measure of the parameters (absent from the CSV): the official
-  documents of the parameter collection are needed. The metadata table does not
-  exist (see `todo/parametri-metadati.md`).
-- **Q4. "Other" codes** (`IDX_PREZZO_ENERGIA=99`, `TIPO_DISPACCIAMENTO=99`,
-  `MODALITA_PAGAMENTO=99`…): the real value is in a free-text field. Decide how
-  the calculation treats them (probably non-computable with a reason).
-- **Q5. Fixed offers with an index and the mixed offer.** 16 offers with
-  `tipo_offerta=01` still carry an `IDX_PREZZO_ENERGIA`, and the only `04` offer
-  has `TIPO_PREZZO` on the intervals. Clarify before calculating their cost.
-- **Q6. Discounts and promotions.** 968 offers carry `Sconto/*` in `extra_json`.
-  Not included in the estimate; an official rule is needed to apply them.
-- **Q7. Monthly PUN series definition.** The "Prezzi storici" file publishes one
-  value per month without saying how it is weighted (arithmetic mean of daily
-  PUNs, or quantity-weighted PUN Index GME). Confirm how to resolve
-  `IDX_PREZZO_ENERGIA` for indexed offers before calculating a cost.
-- **Q8. Stability of the Prezzi storici file URL.** It sits in
-  `resources/cms/documents/` with an opaque name and is not dated: if the
-  Portale replaces it, the download fails. The URL is a constant in `etl/pun.py`
-  and can be overridden with `--url`.
-- **Q9. Official Portale Offerte methodology for the total cost** with the
-  regulated components: must be found and cited in the code.
-- **Q10. VAT-number–seller-name mapping.** The offers track identifies the
-  seller only by VAT number. Before adding a `fornitore` table, an official
-  source, an update date and a policy for mergers/name changes/unrecognized VAT
-  numbers are needed; no guessed names.
-- **Q11. `TipoPrezzo/TIPOLOGIA_FASCE` values.** The loaded offers carry `01`,
-  `03`, `07`, `91` in `extra_json`, undecoded by the track section in
-  `etl/codifiche.py`. Needed to know the band structure when components are
-  ambiguous.
+- **Q1. Stability of the Prezzi storici file URL and its update cadence.** The
+  monthly PUN CSV sits in `resources/cms/documents/` with an opaque name and no
+  date: if the Portale replaces it, the download fails. The URL is a constant in
+  `etl/pun.py` and can be overridden with `--url`; the failure is contained (a
+  stale series, not a broken DB). The cadence is also unknown: the last
+  modification is 2026-10-07 and the series ends at 2026-09. A staleness warning
+  (last month in series vs. today) is the accepted mitigation.
+- **Q2. VAT-number–seller-name mapping.** The offers track identifies the seller
+  only by VAT number. Before adding a `fornitore` table, an official source, an
+  update date and a policy for mergers/name changes/unrecognized VAT numbers are
+  needed; no guessed names. Candidates: ARERA Anagrafica Operatori and the MASE
+  EVE list. `url_sito` is not a proxy (352 distinct domains for 344 VAT numbers,
+  33 with several variants).
+- **Q3. Which code is priced when several `TIPO_DISPACCIAMENTO` are declared.**
+  Only `01`, `02`, `14`, `15` and `99` enter the formula; every other code is a
+  seller-declared extra (articles of del. 111/06, capacity market, Disp BT) and
+  is ignored. The official rules are silent when a list contains more than one
+  priced code: 156 offers declare both `01` and `99` (a parameter value and a
+  seller value), 60 declare none of them.
+- **Q4. Composition of the TIDE dispacciamento value.** The rules price code
+  `01` as the TIDE corrispettivo; the parameters file has `cdispd` plus `msd`,
+  `modeol`, `uniess`, `terna`, `interr`, `capprod`. Whether `cdispd` already
+  includes them is not documented: summing could double-count.
+- **Q5. Monthly PUN weighting in "Prezzi storici".** The file publishes one
+  value per month without stating the method. The GME PUN Index is by
+  definition quantity-weighted on the MGP, and the Portale does not use it for
+  variable offers anyway (it uses quarterly forwards); the file is only a
+  scenario index for us. Confirmation or a documented caveat is needed.
 
 ## Technical debt
 
@@ -64,6 +53,10 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
 - **TD5. Expired fixture.** `tests/fixtures/offerta_estratto.xml` expired on
   2026-10-10, so the default validity filter returns nothing on the fixture DB;
   it is only a smoke test. Real data is needed for non-empty searches.
+- **TD6. `Sconto/*` is stored as parallel lists.** `extra_json` keeps each
+  discount field as its own list, and in 55 offers the lists have different
+  lengths: pairing the fields of one discount by index is lossy. Structured
+  discount blocks are needed before applying discounts.
 
 ## Verified sources and facts
 
@@ -78,17 +71,37 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
   implemented as the `fonte` field of every `cerca_offerte` result and in the
   tool description: “Portale Offerte (Acquirente Unico), sezione Open data”.
   The non-commercial wording governs the rest of the site: re-check before any
-  commercial use.
+  commercial use. The calculation rules below are **outside** the Open data
+  section: cite them, do not redistribute the files.
+- **Official calculation rules** (source of every formula used by the estimate):
+  “Regole per il calcolo della Spesa annua stimata per l'energia elettrica”,
+  Acquirente Unico, v4.4 of 23/12/2026, 50 pages, sections 3.5 (free market EE),
+  3.1.4 (network tariff), 3.1.5 (system charges), 3.1.6 (taxes), 5 (forwards),
+  appendix (parameter units, BTA table);
+  `https://www.ilportaleofferte.it/portaleOfferte/resources/cms/documents/b943924c94e11c905fd24042726275d1.pdf`.
+  “Regole per il calcolo degli indicatori sintetici di prezzo”, v2.0 of
+  17/03/2026, 35 pages (synthetic indicators, band profiles, discount rule);
+  `https://www.ilportaleofferte.it/portaleOfferte/resources/cms/documents/0f7a9b80925931637af9050c90350ee2.pdf`.
 - **Track decodings**: from "Funzionamento e Specifiche del Processo di
   Trasmissione Offerte Mercato Retail" v5.0 (Acquirente Unico, 15/12/2025),
   section 7; 82 entries in `etl/codifiche.py` (source and URL in the module),
   including the frequency in `IDX_PREZZO_ENERGIA`.
+- **Band structures** (`TipoPrezzo/TIPOLOGIA_FASCE`), confirmed by the `fascia`
+  of the components: `01` monorario (F1), `03` triorario (F1, F2, F3), `91`
+  biorario (F1, F23); `07` is a Peak/OffPeak structure (fasce `07`, `08`) that
+  the official formulas do not define.
+- **Scope of the estimate**: only the electricity supply contract for domestic
+  and non-domestic customers (`tipo_cliente` `01` and `02`, the only values in
+  the data).
 - **Geographic zone codes**: `ZoneOfferta/REGIONE|PROVINCIA|COMUNE` are ISTAT
   codes (2, 3 and 6 digits, leading zeros significant); absent `ZoneOfferta`
   means whole national territory. Name/code tables in `offerte/zone.py` (source
   and URL in the module); contract in `cerca_offerte_contract.md`.
 - **XML open-data URL**: `.../offerteML/AAAA_MM/PO_Offerte_E_MLIBERO_AAAAMMGG.xml`,
   default of `python -m etl scarica`.
+- **Parameters CSV URL**: `.../opendata/csv/parametriML/AAAA_MM/PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv`,
+  listed on the Open Data page; the `parametri/PO_Parametri_E_…` URL serves the
+  same content. The date in the filename is the reference date.
 - **"Prezzi storici" as the source of the monthly PUN**: `;`-separated CSV in
   cp1252, columns `AnnoMese` (`AAAAMM`) and `PUN (€/kWh)`, one value per month
   since 2020, converted to €/MWh, stored series `PUN_MENSILE` (`etl/pun.py`).

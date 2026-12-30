@@ -62,11 +62,11 @@ Same `offerte.db` the MCP server reads; restrictions live in
   configuration.
 - **Reachable, not advertised:** `componente`, `condizione`, `codifica`, `pun`,
   `parametro`; the metadata carries a short description, including the note that
-  parameter values are published as-is because the CSV has no units (Q3).
+  parameter values are published as-is because the CSV carries no units.
 - **Denied:** `etl_run` (operational internals) via `allow: false` in the
   metadata → `403` on the direct URL.
 - **Hidden by default:** `extra_json` (raw unknown XML paths / discount
-  fragments, Q6) through `_nocol=extra_json` in the landing redirect. Datasette
+  fragments) through `_nocol=extra_json` in the landing redirect. Datasette
   0.65 has no column configuration, so a hand-written `.../offerta` URL without
   `_nocol` still shows the column.
 - Source cited in the metadata and on the homepage: *Portale Offerte (Acquirente

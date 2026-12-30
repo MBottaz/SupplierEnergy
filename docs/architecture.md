@@ -70,11 +70,15 @@ process level, not the namespace level.
 2. **Parameters CSV**: `PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv`, columns
    `nome_parametro,valore,descrizione`, ~100 rows. The date in the filename is
    the reference date: stored with the values. The snapshot in `data/` is
-   mounted into the ETL and updated manually (Q1, TD1).
+   mounted into the ETL and updated manually (TD1).
 3. **PUN**: the monthly series from the "Prezzi storici" CSV of the Portale
    Offerte Open Data page (column `PUN (€/kWh)`, one value per month), loaded
    by `python -m etl pun` as series `PUN_MENSILE`. The URL is not dated and
-   lives in `etl/pun.py` (Q8).
+   lives in `etl/pun.py` (Q1).
+4. **Calculation rules**: the official Portale Offerte documents for the annual
+   expenditure and the synthetic indicators, cited with URL and version in
+   `docs/open_questions.md` (verified facts). They are documentation, not data:
+   they are cited, not downloaded or redistributed.
 
 Terms of use and source citations: `docs/open_questions.md`.
 
@@ -125,9 +129,11 @@ From the file `data/PO_Parametri_Mercato_Libero_E_20261014.csv` (100 rows):
   type (`_c` energy, `_f` fixed charge, `_p` power).
 - **The units are not in the file**: €/kWh, €/year or €/POD/year, €/kW/year, odd
   amounts (`acc_a_h_h` = 4820.0, `gamma` = -73.5737) and dimensionless values
-  (`lambda` = 0.1) coexist. The metadata is not inferred from the names (Q3).
+  (`lambda` = 0.1) coexist. The metadata is not inferred from the names: units,
+  customer categories and BTA bands come from the official documents cited in
+  `docs/open_questions.md` (verified facts).
 - All rows are always loaded as-is.
-- The CSV is a mounted snapshot, updated manually (Q1, TD1).
+- The CSV is a mounted snapshot, updated manually (TD1).
 - Mandatory parameters checked by the ETL (`pcv_a`, `pcv_c`, `iva_a`, `iva_c`,
   `lambda`): if missing, the swap is blocked.
 

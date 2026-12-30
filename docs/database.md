@@ -225,8 +225,9 @@ WHERE EXISTS (SELECT 1 FROM json_each(offerta.extra_json, '$."offerta/ZoneOffert
 ```
 
 `TIPOLOGIA_FASCE` is the one high-value key not in `codifica`: it describes the
-band structure of an offer (`01`, `03`, `07`, `91` observed) and has no official
-decoding yet — see `docs/open_questions.md` (Q11).
+band structure of an offer — `01` monorario, `03` triorario F1/F2/F3, `91`
+biorario F1/F23, `07` Peak/OffPeak (fasce `07`/`08`); it matches the `fascia` of
+the components (`docs/open_questions.md`, verified facts).
 
 ## 8. `parametro` — regulated parameters
 
@@ -243,8 +244,8 @@ same parameter can coexist for several reference dates.
 Names follow a pattern: component prefix (`acc`, `arim`, `asos`, `dis`, `iva`,
 `pcv`, …), customer category (`_d` domestic, `_nd` non-domestic, `_a` all,
 `_dr`/`_dnr`, `_b1`…`_b6`) and type (`_c` energy, `_f` fixed charge, `_p` power).
-**The unit is not in the file** and is deliberately not inferred from the name;
-see Q3 and `docs/todo/parametri-metadati.md`.
+**The unit is not in the file** and is deliberately not inferred from the name:
+see `docs/open_questions.md` (verified facts) and `docs/todo/parametri-metadati.md`.
 
 ## 9. `pun` — the market index
 

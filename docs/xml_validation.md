@@ -102,7 +102,8 @@ No duplicated `(piva, cod_offerta)` key and no offer without a key in the file: 
 646 offers with `tipo_offerta = 01`. Compared with variable ones:
 
 - 630 out of 646 have no `RiferimentiPrezzoEnergia` (no index): the price is in the components, `macroarea 04` (energy price) with `unita_misura 03` (€/kWh) — 667 rows — and `macroarea 02` (energy charge) 192 rows;
-- 16 fixed offers still have an index (12/01/08): a mixed representation (Q5);
+- 16 fixed offers still have an index (12/01/08): vestigial, the official fixed
+  formula ignores it;
 - like variable ones, fixed offers have fixed charges (`macroarea 01`, `unita_misura 01`) and FER/green components (`macroarea 06`);
 - `fascia` absent in 718 component rows of fixed offers (single price) and set in 1,280 (fixed offers with a per-band price, including two-rate 91 and Peak/OffPeak 07/08);
 - the only `04` (mixed) offer has two rows with `TIPO_PREZZO` (01/02) in the intervals, as the track provides only for `TIPO_OFFERTA = 04`.
@@ -114,6 +115,7 @@ No duplicated `(piva, cod_offerta)` key and no offer without a key in the file: 
   and the duration.
 - Out of the data model: discounts, zones, additional products/services,
   power/consumption characteristics, regulated components chosen by the seller.
-- Handling `TIPO_DISPACCIAMENTO = 03`, fixed offers with an index, the mixed
-  offer and `TIPOLOGIA_FASCE` is tracked in `docs/open_questions.md` (Q2, Q5,
-  Q11) and in the cards of `docs/todo/`.
+- Decoded: `TIPOLOGIA_FASCE` and the `fascia` of the components
+  (`docs/open_questions.md`, verified facts); `TIPO_DISPACCIAMENTO` codes other
+  than `01`/`02`/`14`/`15`/`99`/`13` are seller-declared extras and stay out of
+  the estimate; the residual ambiguity is Q3 in `docs/open_questions.md`.
