@@ -50,10 +50,11 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
 - **TD1. Parameters CSV is a manual snapshot.** `data/PO_Parametri_..._AAAAMMGG.csv`
   is mounted into the ETL and replaced by hand. Automatic download:
   `todo/parametri-download.md`.
-- **TD2. Datasette serves the old snapshot until restarted.** After every ETL
-  swap `docker compose restart offerte-datasette` is required; `--immutable` is
-  not used and there is no swap detection. Part of `todo/etl-timer.md` and
-  `deployment.md`.
+- **TD2. Datasette serves the old snapshot until restarted.** Datasette has no
+  swap detection and `--immutable` is not used. The daily `offerte-etl.service`
+  restarts it after a successful swap; a manual `docker compose --profile etl
+  run --rm offerte-etl` still needs the explicit restart
+  (`docs/deployment.md`).
 - **TD3. Deployments and updates are manual** (`git pull`, build, `up -d`):
   deliberate, no auto-deploy polling. See `todo/operations-runbook.md`.
 - **TD4. Monolithic modules.** `offerte/mcp.py` (schema, server factory, host

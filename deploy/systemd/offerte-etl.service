@@ -1,0 +1,49 @@
+# Job ETL giornaliero: un'esecuzione del profilo `etl` di Compose e, solo se lo
+# scambio atomico è avvenuto, il riavvio di `offerte-datasette`, che tiene
+# aperto il file sostituito. Installazione e verifica: docs/deployment.md.
+#
+# L'esecuzione sovrapposta è rifiutata dal lock dell'ETL (`etl.lock`, uscita 3):
+# in quel caso il job fallisce senza toccare il database e senza riavviare
+# Datasette (`ExecStartPost` non parte se `ExecStart` esce con un errore).
+[Unit]
+Description=ETL offerte del mercato libero (Compose, profilo etl)
+Documentation=file:///home/elf/offerte/docs/deployment.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=elf
+# Directory del clone: `.env` qui dentro fornisce COMPOSE_FILE e il nome del CSV
+# dei parametri. La configurazione di produzione è descritta in
+# docs/deployment.md.
+WorkingDirectory=/home/elf/offerte
+Environment=HOME=/home/elf
+ExecStart=/usr/bin/docker compose --profile etl run --rm offerte-etl
+ExecStartPost=/usr/bin/docker compose restart offerte-datasette
+# Limite generoso: download dell'XML e parsing completo. Il timeout del comando
+# è dell'ETL stesso (download) e della validazione (query), non un'attesa muta.
+TimeoutStartSec=3600
+# Hardening compatibile con il client Docker: filesystem di sistema in sola
+# lettura, /home visibile ma non scrivibile, nessun privilegio nuovo. Le
+# garanzie sui container restano quelle dei servizi Compose. Il limite di
+# memoria vale per il processo della CLI nel container unit (il container ha il
+# proprio `mem_limit`); l'ETL completo sta in 1g.
+NoNewPrivileges=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectSystem=strict
+ProtectHome=read-only
+ProtectKernelTunables=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictNamespaces=yes
+LockPersonality=yes
+UMask=0077
+MemoryMax=512M

@@ -1,5 +1,13 @@
 # Daily ETL timer on the host
 
+Done: 2026-12-30 (commit 325c219)
+Units `deploy/systemd/offerte-etl.{service,timer}`: 05:00 Europe/Rome,
+`Persistent=true`, `ExecStartPost` restarts `offerte-datasette` only on success
+(verified on a user unit: no `ExecStartPost` when `ExecStart` exits non-zero;
+`docker compose run` propagates the exit 3 of the lock). `systemd-analyze verify`
+clean, exposure 5.7 MEDIUM, installation documented in `docs/deployment.md`.
+Installing and firing the units on the production host is the operator's step.
+
 Depends on: —
 Open questions: —
 

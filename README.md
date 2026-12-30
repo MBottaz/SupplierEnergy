@@ -26,7 +26,7 @@ The XML parser is streaming and hardened against DTD/external entities. Unknown 
 | `docs/` | Current design and reference (`architecture.md`, `database.md`, `cerca_offerte_contract.md`, `xml_validation.md`, `deployment.md`, `datasette_offerteEE.md`), `open_questions.md`, `todo/` (priority-ordered cards) and `done/`. Index: `docs/index.md`; workflow: `docs/AGENTS.md`. |
 | `data/` | Reference parameter CSV snapshot (`PO_Parametri_Mercato_Libero_E_...csv`) mounted into the ETL and updated manually. |
 | `compose.yml` | Docker Compose services `offerte-mcp` and `offerte-etl`, from the single image. |
-| `deploy/` | Deployment configuration, `compose.local.yml` (fixture override without named volumes or network), `caddy/` (TLS, homepage, `/mcp` and `/offerteEE` routing) and `datasette/` (settings and metadata of the `/offerteEE` surface). |
+| `deploy/` | Deployment configuration, `compose.local.yml` (fixture override without named volumes or network), `compose.prod.yml` (production override), `caddy/` (TLS, homepage, `/mcp` and `/offerteEE` routing), `datasette/` (settings and metadata of the `/offerteEE` surface) and `systemd/` (daily ETL timer: `.service` and `.timer`). |
 | `build/` | Local generated database files; ignored by Git. |
 | `raw/` | Local dated XML downloads; ignored by Git. |
 
@@ -154,7 +154,14 @@ Run the batch ETL job (exclusive lock, atomic swap, exits when finished):
 
 ```bash
 docker compose --profile etl run --rm offerte-etl
+docker compose restart offerte-datasette   # production only: it keeps the replaced file open
 ```
+
+On the production host the same job runs every day at 05:00 Europe/Rome from
+`deploy/systemd/offerte-etl.timer`; the service restarts `offerte-datasette`
+itself when the swap succeeded and skips it when the run fails or is refused by
+the lock. Install, verify and troubleshooting commands are in
+`docs/deployment.md`.
 
 For a local fixture without named volumes and without network downloads, use the override that bind-mounts `build/`:
 

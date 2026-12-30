@@ -134,12 +134,78 @@ extra environment variables: it reads `offerte.db` from the same volume as MCP,
 so it must start after the ETL has produced a database.
 
 Run the ETL manually, then restart the Datasette surface so it serves the new
-snapshot (it keeps the replaced file open):
+snapshot (it keeps the replaced file open). Scheduled runs do this themselves
+(`offerte-etl.service`), manual runs do not:
 
 ```bash
 docker compose --profile etl run --rm offerte-etl
 docker compose restart offerte-datasette   # production file only
 ```
+
+## ETL timer (systemd)
+
+`deploy/systemd/` holds the two units of the daily batch. They are the only
+scheduling mechanism: no cron, no in-process scheduler, no auto-deploy.
+
+- `offerte-etl.service` (`Type=oneshot`) runs
+  `docker compose --profile etl run --rm offerte-etl` in the repository
+  directory as user `elf`, then `ExecStartPost` restarts `offerte-datasette`.
+  `ExecStartPost` runs only when `ExecStart` exits 0, so a failed run and a run
+  refused by the lock never restart Datasette: the `/offerteEE` surface keeps
+  serving the previous snapshot instead of switching to a broken one.
+- `offerte-etl.timer` fires every day at 05:00 Europe/Rome (the time zone is in
+  the calendar expression, the host clock is UTC) with `Persistent=true`, so a
+  run skipped while the machine was off happens at the next boot.
+- The overlap guard is the ETL lock, not systemd: a manual run holding
+  `etl.lock` makes the scheduled one exit with code 3 (`etl_in_corso`), the unit
+  fails, the database is untouched and Datasette is not restarted. The unit
+  takes `TimeoutStartSec=3600` (download plus full parse) and the hardening
+  listed in the unit file: `ProtectSystem=strict`, `ProtectHome=read-only`,
+  `PrivateDevices`, `RestrictNamespaces`, `UMask=0077`, `MemoryMax=512M`. The
+  limits on the container itself stay in `compose.yml` and
+  `deploy/compose.prod.yml`.
+
+Prerequisites on the host: the production clone in `/home/elf/offerte`, an
+`.env` there with `COMPOSE_FILE=compose.yml:deploy/compose.prod.yml` (the
+`restart` step needs the production override to know the service), user `elf`
+in the `docker` group, and a database already loaded by a first manual run.
+
+Install and enable:
+
+```bash
+cd /home/elf/offerte
+git pull
+sudo install -m 0644 deploy/systemd/offerte-etl.service deploy/systemd/offerte-etl.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now offerte-etl.timer
+systemctl list-timers offerte-etl.timer          # next elapse, in local and UTC time
+```
+
+Verify that it works, without waiting for 05:00:
+
+```bash
+sudo systemctl start offerte-etl.service         # manual fire, same command line as the timer
+journalctl -u offerte-etl.service -n 50          # ETL JSON output, then the Datasette restart
+systemctl show offerte-etl.service -p Result     # success
+curl -fsS http://127.0.0.1:8000/healthz          # MCP reads the new snapshot
+curl -fsS 'http://127.0.0.1:8001/offerte/etl_run.json?_size=1'   # Datasette serves the new run
+```
+
+The last `etl_run` row must match the run just started; if it is older, the
+restart did not happen (see the troubleshooting note below). A run refused by
+the lock shows `Result=exit-code` and `etl_in_corso` in the journal: nothing to
+fix.
+
+To change the time or the frequency, edit `OnCalendar=` in the timer, reinstall
+it as above and check the result with `systemd-analyze calendar
+'*-*-* 05:00:00 Europe/Rome'`. Units are not reloaded automatically: after a
+`git pull` that changes them, reinstall.
+
+If the first scheduled run fails inside the sandbox while the same command
+works by hand, the journal names the blocked path; the fix is a narrow
+`ReadWritePaths=` for that path, not disabling the hardening. If the unit fails
+only at the `docker compose restart offerte-datasette` step, `COMPOSE_FILE` is
+missing from `.env` or `offerte-datasette` is not running.
 
 ## Deploy and shut down (runbook)
 
@@ -391,11 +457,12 @@ database.
   returns 200 only when the DB is readable, otherwise 503. It is checked on host
   loopback (or via `docker compose exec`), not through Caddy (which exposes the
   homepage, forwards `/mcp` and serves `/offerteEE`).
-- ETL timer: after every run, `docker compose restart offerte-datasette`. The
-  Datasette process keeps the replaced database file open, so until the restart
-  `/offerteEE` serves the previous snapshot while MCP already answers from the
-  new one (Datasette has no automatic swap detection; `--immutable` is not used).
-  The timer itself is `docs/todo/etl-timer.md`.
+- ETL timer: `deploy/systemd/offerte-etl.{service,timer}` run the ETL once a day
+  at 05:00 Europe/Rome and restart `offerte-datasette` only when the swap
+  succeeded (the next section). Datasette keeps the replaced database file open,
+  so a run that does not restart it leaves `/offerteEE` on the previous snapshot
+  while MCP already answers from the new one (no automatic swap detection;
+  `--immutable` is not used).
 
 ## Connect an MCP client
 

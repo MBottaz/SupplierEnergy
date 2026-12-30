@@ -50,7 +50,7 @@ ETL (one-shot batch, locked): fetch → parse → normalize → offerte.db.new �
 
 | Component | Does | Does NOT do |
 |---|---|---|
-| `etl` | downloads, validates, parses, writes the new DB, atomic swap, records `etl_run` | does not serve requests, opens no ports |
+| `etl` | downloads, validates, parses, writes the new DB, atomic swap, records `etl_run`; run by a host systemd timer | does not serve requests, opens no ports |
 | `offerte` library | typed queries (`ricerca`, `analisi`), zone decoding, calculation helpers | no network access |
 | MCP server | the only agent access path, exposes functions as read-only tools | does not write the DB, handles no authentication or sessions |
 | Datasette (`deploy/datasette/`) | read-only table browsing of the same DB at `/offerteEE` | no free SQL, no database download, no `etl_run` |
@@ -146,6 +146,9 @@ From the file `data/PO_Parametri_Mercato_Libero_E_20261014.csv` (100 rows):
    If not: active DB untouched, error recorded in `etl_run`, exit code ≠ 0.
 6. Idempotent; an `etl.lock` file in the database directory (exclusive
    non-blocking `flock`) prevents overlapping runs (exit code 3).
+7. Scheduled by a host systemd timer once a day, which runs the batch through
+   Compose and restarts the Datasette surface only when the swap succeeded
+   (`docs/deployment.md`).
 
 ## 9. Agent interfaces
 

@@ -1,0 +1,16 @@
+# Timer del job ETL: ogni giorno alle 05:00 ora di Europe/Rome, anche se il
+# formato calendario di systemd non ha fuso orario proprio (il suffisso di fuso
+# richiede systemd 252 o successivo). `Persistent=true` recupera l'esecuzione
+# saltata mentre la macchina era spenta.
+[Unit]
+Description=ETL offerte del mercato libero, ogni giorno alle 05:00 (Europe/Rome)
+Documentation=file:///home/elf/offerte/docs/deployment.md
+
+[Timer]
+OnCalendar=*-*-* 05:00:00 Europe/Rome
+Persistent=true
+AccuracySec=1min
+Unit=offerte-etl.service
+
+[Install]
+WantedBy=timers.target
