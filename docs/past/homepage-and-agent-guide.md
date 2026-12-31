@@ -1,5 +1,11 @@
 # Minimal homepage and public Markdown agent guide
 
+Done: 2026-12-31 (commit fc1ba7e)
+Outcome: `GET /` is the minimal Italian homepage linking `/offerteEE` and
+`/guide.md`; Caddy serves `/guide.md` as `text/markdown; charset=utf-8` from the
+image; the guide documents the schema, formula, URL examples, attribution and
+caveats; `just check` passes.
+
 Depends on: datasette-minimal-surface
 Open questions: —
 
