@@ -320,7 +320,7 @@ The Datasette port `8001` is bound to host loopback only and is never opened in
 the firewall: `/offerteEE` reaches it through Caddy. The UFW rules above stay as
 they are (SSH plus 80/443 for Let's Encrypt and TLS).
 
-Update after a new commit (deployments are manual, TD3):
+Update after a new commit (deployments are manual by design: no auto-deploy polling):
 
 ```bash
 git pull

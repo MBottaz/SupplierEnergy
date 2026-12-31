@@ -31,11 +31,6 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
   rule; 65 offers declare none of `01`/`02`/`14`/`15`/`99`. A convention is
   needed before pricing them.
 
-## Technical debt
-
-- **TD3. Deployments and updates are manual** (`git pull`, build, `up -d`):
-  deliberate, no auto-deploy polling. See `todo/operations-runbook.md`.
-
 ## Verified sources and facts
 
 - **Terms of use of the Portale Offerte open data** (site footer): “Fatta
