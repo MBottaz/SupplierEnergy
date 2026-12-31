@@ -1,5 +1,11 @@
 # Official VAT-to-supplier-name mapping
 
+Done: 2026-12-31 (commit db6591b)
+Outcome: `etl/fornitori.py` downloads and parses the ARERA Anagrafica
+Operatori export and loads `fornitore`; `offerte_attive.nome_fornitore` uses
+a LEFT JOIN with NULL fallback while preserving `piva` and `url_sito`; Q2 is
+resolved in `docs/open_questions.md`.
+
 Depends on: offerte-decision-table
 Open questions: Q2
 
