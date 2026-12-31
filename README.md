@@ -21,8 +21,8 @@ curl -fsS 'http://127.0.0.1:8001/offerte/etl_run.json?_size=1'
 
 Requirements: Python 3.11+, [`uv`](https://docs.astral.sh/uv/),
 [`just`](https://just.systems/) and, for the Docker part, Docker Engine with the
-Compose v2 plugin. The fixture offer expired on 2026-10-10, so searches over it
-return nothing: it only smoke-tests that the ETL and the surface start.
+Compose v2 plugin. The fixture offer has a far-future validity end, so it
+stays active for local smoke tests and browsing.
 
 ## Repository layout
 

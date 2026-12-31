@@ -43,9 +43,6 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
 - **TD4. Monolithic modules.** `etl/__main__.py`
   (parsing, dispatch, printing) and `etl/esegui.py` (validation/swap helpers) mix
   concerns.
-- **TD5. Expired fixture.** `tests/fixtures/offerta_estratto.xml` expired on
-  2026-10-10, so the default validity filter returns nothing on the fixture DB;
-  it is only a smoke test. Real data is needed for non-empty searches.
 - **TD6. `Sconto/*` is stored as parallel lists.** `extra_json` keeps each
   discount field as its own list, and in 55 offers the lists have different
   lengths: pairing the fields of one discount by index is lossy. Structured

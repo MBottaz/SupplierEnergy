@@ -235,8 +235,8 @@ Prerequisites: Docker Engine with the Compose v2 plugin (or Podman with
 Load and serve locally:
 
 ```bash
-# 1. database: fixture (smoke test only, it expired) or real data
-just etl-fixture          # tiny checked-in fixture; the default validity filter returns nothing
+# 1. database: fixture (small smoke fixture, active offer) or real data
+just etl-fixture          # tiny checked-in fixture with one active offer
 just etl-scarica          # download the current XML and load it
 just etl-pun              # optional: monthly PUN
 
@@ -252,7 +252,7 @@ them as the host UID/GID (set `OFFERTE_LOCAL_UID` and `OFFERTE_LOCAL_GID` if
 yours differ from `1000`) and adds `:z` to the bind mounts for SELinux hosts. It
 needs no network downloads. Its `offerte-etl` service runs only the local
 fixture mode; do not run it after `just etl-scarica`: it would replace the real
-database with the expired fixture.
+database with the small fixture database.
 
 Shut down:
 

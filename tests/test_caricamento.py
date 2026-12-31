@@ -58,7 +58,7 @@ def test_valori_in_offerta(conn: sqlite3.Connection) -> None:
     assert riga["tipo_cliente"] == "02"
     assert riga["idx_prezzo_energia"] == "12"
     assert riga["data_inizio"] == "2026-07-21T12:25:58+02:00"
-    assert riga["data_fine"] == "2026-10-10T23:59:59+02:00"
+    assert riga["data_fine"] == "2099-12-31T23:59:59+01:00"
     assert riga["snapshot_date"] == SNAPSHOT
 
     extra = json.loads(riga["extra_json"])

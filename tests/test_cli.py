@@ -92,6 +92,7 @@ def test_locale_carica_la_fixture(tmp_path: Path, capsys: pytest.CaptureFixture[
         assert conn.execute("SELECT count(*) FROM offerta").fetchone() == (1,)
         assert conn.execute("SELECT count(*) FROM componente").fetchone() == (4,)
         assert conn.execute("SELECT count(*) FROM condizione").fetchone() == (1,)
+        assert conn.execute("SELECT count(*) FROM offerte_attive").fetchone() == (1,)
 
 
 def test_locale_con_parametri_e_snapshot(

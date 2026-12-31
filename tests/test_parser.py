@@ -70,7 +70,7 @@ def test_campi_dell_offerta(offerta: Offerta) -> None:
 
 def test_date_normalizzate(offerta: Offerta) -> None:
     assert offerta.campi["data_inizio"] == "2026-07-21T12:25:58+02:00"
-    assert offerta.campi["data_fine"] == "2026-10-10T23:59:59+02:00"
+    assert offerta.campi["data_fine"] == "2099-12-31T23:59:59+01:00"
 
 
 def test_quattro_componenti(offerta: Offerta) -> None:
