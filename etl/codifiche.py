@@ -48,6 +48,11 @@ DECODIFICHE: dict[str, dict[str, str]] = {
         "02": "Altri Usi",
         "03": "Condominio Uso Domestico (Gas)",
     },
+    "domestico_residente": {
+        "01": "Domestico Residente",
+        "02": "Domestico NON Residente",
+        "03": "Tutte",
+    },
     "tipo_offerta": {
         "01": "Fisso",
         "02": "Variabile",
@@ -118,7 +123,21 @@ DECODIFICHE: dict[str, dict[str, str]] = {
         "05": "Una Tantum",
         "06": "FER/Energia Verde",
     },
-    # FASCIA_COMPONENTE, FASCIA_PREZZO e TIPOLOGIA_FASCIA usano gli stessi codici.
+    # FASCIA_COMPONENTE, FASCIA_PREZZO e TIPOLOGIA_FASCIA usano gli stessi codici,
+    # ma TIPOLOGIA_FASCE descrive l'intera struttura dell'offerta: le etichette
+    # sono quelle del tracciato v5.0, §7.
+    "tipologia_fasce": {
+        "01": "monorario",
+        "02": "F1, F2",
+        "03": "F1, F2, F3",
+        "04": "F1, F2, F3, F4",
+        "05": "F1, F2, F3, F4, F5",
+        "06": "F1, F2, F3, F4, F5, F6",
+        "07": "Peak/OffPeak",
+        "91": "biorario (F1 / F2+F3)",
+        "92": "biorario (F2 / F1+F3)",
+        "93": "biorario (F3 / F1+F2)",
+    },
     "fascia": {
         "01": "monorario/F1",
         "02": "F2",
@@ -154,3 +173,10 @@ DECODIFICHE: dict[str, dict[str, str]] = {
 }
 
 DOMINI_TRACCIATO: tuple[str, ...] = tuple(DECODIFICHE)
+
+
+def etichetta(dominio: str, codice: str | None) -> str | None:
+    """Descrizione ufficiale di un codice; `None` se assente, il codice se ignoto."""
+    if codice is None:
+        return None
+    return DECODIFICHE.get(dominio, {}).get(codice, codice)

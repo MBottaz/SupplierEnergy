@@ -107,3 +107,53 @@ CREATE TABLE IF NOT EXISTS etl_run (
     percorsi_sconosciuti INTEGER,
     note                 TEXT
 );
+
+-- Tabella decisionale piatta: solo offerte attive allo snapshot, con etichette
+-- decodificate e prezzi espliciti per unità e fascia (docs/architecture/database.md).
+CREATE TABLE IF NOT EXISTS offerte_attive (
+    piva                  TEXT NOT NULL,
+    cod_offerta           TEXT NOT NULL,
+    nome                  TEXT,
+    url_offerta           TEXT,
+    url_sito              TEXT,
+    tipo_cliente          TEXT,
+    tipo_offerta          TEXT,
+    struttura_fasce       TEXT,
+    durata_mesi           INTEGER,
+    indice                TEXT,
+    coeff_indice          REAL,
+    prezzo_f1_eur_kwh     REAL,
+    prezzo_f2_eur_kwh     REAL,
+    prezzo_f3_eur_kwh     REAL,
+    prezzo_f23_eur_kwh    REAL,
+    quota_fissa_eur_anno  REAL,
+    quota_potenza_eur_kw  REAL,
+    una_tantum_eur        REAL,
+    modalita_pagamento    TEXT,
+    ambito_geografico     TEXT,
+    sconto_presente       INTEGER NOT NULL CHECK (sconto_presente IN (0, 1)),
+    tipo_dispacciamento   TEXT,
+    domestico_residente   TEXT,
+    data_fine             TEXT,
+    snapshot_date         TEXT NOT NULL,
+    PRIMARY KEY (piva, cod_offerta)
+);
+
+CREATE INDEX IF NOT EXISTS idx_offerte_attive_cliente_offerta
+    ON offerte_attive (tipo_cliente, tipo_offerta);
+CREATE INDEX IF NOT EXISTS idx_offerte_attive_fasce
+    ON offerte_attive (struttura_fasce);
+CREATE INDEX IF NOT EXISTS idx_offerte_attive_ambito
+    ON offerte_attive (ambito_geografico);
+CREATE INDEX IF NOT EXISTS idx_offerte_attive_prezzo_f1
+    ON offerte_attive (prezzo_f1_eur_kwh);
+
+-- Una sola riga: freschezza e riferimenti di mercato dello snapshot corrente.
+CREATE TABLE IF NOT EXISTS stato (
+    snapshot_date      TEXT NOT NULL PRIMARY KEY,
+    n_offerte_attive   INTEGER NOT NULL,
+    ultimo_pun_mese    TEXT,
+    ultimo_pun_eur_kwh REAL,
+    lambda_perdite     REAL,
+    fonte              TEXT NOT NULL
+);

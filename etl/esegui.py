@@ -27,6 +27,7 @@ from defusedxml.common import DefusedXmlException
 
 from etl.caricamento import EsitoCaricamento, carica_offerte
 from etl.db import apri_db
+from etl.decisionale import aggiorna_stato, materializza_decisionale
 from etl.parametri import carica_parametri
 from etl.pun import EsitoPun, carica_pun, serie_mensile
 from etl.tempo import FUSO, oggi
@@ -114,6 +115,7 @@ def esegui(
             if caricate.offerte_scartate:
                 note.append(f"offerte scartate senza chiave: {caricate.offerte_scartate}")
             mancanti, n_parametri = _carica_o_controlla_parametri(conn, parametri, note)
+            materializza_decisionale(conn, snapshot_date=snapshot)
             _validazioni(
                 conn,
                 caricate=caricate,
@@ -206,6 +208,7 @@ def esegui_pun(percorso_pun: str | Path, *, db: str | Path) -> EsitoPunEsecuzion
     try:
         try:
             esito_pun = carica_pun(conn, percorso_pun)
+            aggiorna_stato(conn)
             _controlla_integrita(conn)
             conn.commit()
         except ValueError:

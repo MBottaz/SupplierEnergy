@@ -49,10 +49,12 @@ The full XML is never read by an agent. The parser:
 - free text from sellers: strip control characters and truncate.
 
 The DB is rebuilt from scratch on every run from the latest raw file, copying
-from the previous one only `parametro`, `pun` and `etl_run`. The PUN-only update
-(`python -m etl pun`) does not rebuild the offers: it starts from a copy of the
-active DB, updates `pun`, and goes through the same atomic swap, so even this
-command never modifies the active DB in place.
+from the previous one only `parametro`, `pun` and `etl_run`; the decision tables
+`offerte_attive` and `stato` are materialized in the new DB before the swap
+(`database.md` §11). The PUN-only update (`python -m etl pun`) does not rebuild
+the offers: it starts from a copy of the active DB, updates `pun`, refreshes
+`stato`, and goes through the same atomic swap, so even this command never
+modifies the active DB in place.
 
 ## Parameters file
 
@@ -77,9 +79,9 @@ From the file `data/PO_Parametri_Mercato_Libero_E_20261014.csv` (100 rows):
    allowlisted hosts only (`www.ilportaleofferte.it`), HTTPS only.
 2. Raw files are saved temporarily under `raw/AAAA-MM-GG/`. After a successful
    swap they may be removed; on error they remain until diagnosis.
-3. New DB → `PRAGMA integrity_check` → checks: offers ≥ 50% of the previous run,
-   no null or duplicate keys, mandatory parameters present, latest PUN recent
-   (warning only).
+3. New DB → materialize `offerte_attive` and `stato` → `PRAGMA integrity_check`
+   → checks: offers ≥ 50% of the previous run, no null or duplicate keys,
+   mandatory parameters present, latest PUN recent (warning only).
 4. If everything passes: atomic rename, previous version as `offerte.db.prev`.
    If not: active DB untouched, error recorded in `etl_run`, exit code ≠ 0.
 5. Idempotent; overlapping runs are refused by the lock in the database

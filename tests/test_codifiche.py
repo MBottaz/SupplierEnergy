@@ -12,6 +12,11 @@ from etl.codifiche import DECODIFICHE, DOMINI_TRACCIATO, FONTE
 ATTESI: dict[str, dict[str, str]] = {
     "tipo_mercato": {"01": "Elettrico"},
     "tipo_cliente": {"01": "Domestico", "02": "Altri Usi"},
+    "domestico_residente": {
+        "01": "Domestico Residente",
+        "02": "Domestico NON Residente",
+        "03": "Tutte",
+    },
     "tipo_offerta": {"01": "Fisso", "02": "Variabile"},
     "tipologia_att_contr": {"99": "sempre"},
     "modalita_attivazione": {"01": "Offerta attivabile solo da web"},
@@ -21,6 +26,12 @@ ATTESI: dict[str, dict[str, str]] = {
     "tipologia_componente": {"01": "STANDARD"},
     "macroarea": {"01": "Commercializzazione quota fissa", "04": "Prezzo quota energia"},
     "fascia": {"01": "monorario/F1", "02": "F2", "03": "F3"},
+    "tipologia_fasce": {
+        "01": "monorario",
+        "03": "F1, F2, F3",
+        "07": "Peak/OffPeak",
+        "91": "biorario (F1 / F2+F3)",
+    },
     "unita_misura": {"01": "€/Anno", "03": "€/kWh"},
     "tipologia_condizione": {"03": "Recesso"},
     "limitante": {"02": "No, non è limitante"},

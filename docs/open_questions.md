@@ -84,8 +84,9 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
   `https://www.ilportaleofferte.it/portaleOfferte/resources/cms/documents/0f7a9b80925931637af9050c90350ee2.pdf`.
 - **Track decodings**: from "Funzionamento e Specifiche del Processo di
   Trasmissione Offerte Mercato Retail" v5.0 (Acquirente Unico, 15/12/2025),
-  section 7; 82 entries in `etl/codifiche.py` (source and URL in the module),
-  including the frequency in `IDX_PREZZO_ENERGIA`.
+  section 7; 95 entries in `etl/codifiche.py` (source and URL in the module),
+  including the frequency in `IDX_PREZZO_ENERGIA`, `TIPOLOGIA_FASCE` structures
+  and `DOMESTICO_RESIDENTE` (`01` residente, `02` non residente, `03` tutte).
 - **Band structures** (`TipoPrezzo/TIPOLOGIA_FASCE`), confirmed by the `fascia`
   of the components: `01` monorario (F1), `03` triorario (F1, F2, F3), `91`
   biorario (F1, F23); `07` is a Peak/OffPeak structure (fasce `07`, `08`) that

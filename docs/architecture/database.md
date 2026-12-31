@@ -21,6 +21,7 @@ of one file:
 | Decodings | `codifica` | the official track (PDF/tables published by Acquirente Unico for the SII), copied by hand in `etl/codifiche.py` |
 | Regulated values | `parametro` | the CSV `PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv` |
 | Market index | `pun` | the PUN series (monthly from the Portale Offerte "Prezzi storici") |
+| Decision tables | `offerte_attive`, `stato` | materialized by the ETL from the tables above, before the atomic swap (§11) |
 | Operations | `etl_run` | the ETL itself (provenance, validation outcome, unknown XML paths) |
 
 `sqlite_sequence` also exists in the file: it is an internal SQLite table created
@@ -48,7 +49,7 @@ by `AUTOINCREMENT` on `etl_run.id` and must be ignored.
                 │ (domain = column name, code = column value)
                 ▼
    ┌─────────────────────────────┐
-   │ codifica                    │  82 rows, 14 domains
+   │ codifica                    │  95 rows, 16 domains
    │ PK (dominio, codice)        │  no real FK: joined on names
    └─────────────────────────────┘
 
@@ -57,6 +58,12 @@ by `AUTOINCREMENT` on `etl_run.id` and must be ignored.
    │ PK (nome, riferimento)      │   │ PK (data, serie)           │
    └─────────────────────────────┘   └─────────────────────────────┘
         independent of the offers: no FK in either direction
+
+   ┌─────────────────────────────┐   ┌─────────────────────────────┐
+   │ offerte_attive              │   │ stato                      │
+   │ PK (piva, cod_offerta)      │   │ PK (snapshot_date)         │
+   └─────────────────────────────┘   └─────────────────────────────┘
+        derived by the ETL from the tables above; no FK
 ```
 
 Three facts follow from the map:
@@ -69,7 +76,8 @@ Three facts follow from the map:
    `codifica` is joined textually: the `dominio` value equals the column name
    (e.g. `dominio = 'tipo_offerta'` decodes `offerta.tipo_offerta`).
 3. **`etl_run` is a log, not an entity**: it records *how* the current file was
-   produced, not *what* is inside it.
+   produced, not *what* is inside it. `offerte_attive` and `stato` are derived
+   convenience tables rebuilt with the same atomic swap.
 
 ## 3. `offerta` — one row per seller offer
 
@@ -156,12 +164,13 @@ the column it decodes, so the join is `codifica.dominio = '<column>'`. It is
 loaded from `etl/codifiche.py`, copied from the official track: it is reference
 data, not a table derived from the XML values.
 
-Complete content (82 rows, 14 domains):
+Complete content (95 rows, 16 domains):
 
 | `dominio` | Codes |
 | --- | --- |
 | `tipo_mercato` | `01` Elettrico · `02` Gas · `03` Dual Fuel |
 | `tipo_cliente` | `01` Domestico · `02` Altri Usi · `03` Condominio Uso Domestico (Gas) |
+| `domestico_residente` | `01` Domestico Residente · `02` Domestico NON Residente · `03` Tutte (decodes `DettaglioOfferta/DOMESTICO_RESIDENTE`) |
 | `tipo_offerta` | `01` Fisso · `02` Variabile · `03` FLAT · `04` Mista |
 | `tipologia_att_contr` | `01` Cambio Fornitore · `02` Prima Attivazione (contatore non presente) · `03` Riattivazione (contatore presente ma disattivato) · `04` Voltura · `99` sempre |
 | `idx_prezzo_energia` | `01` PUN GME trimestrale · `02` TTF trimestrale · `03` PSV trimestrale · `04` Psbil trimestrale · `05` PE trimestrale · `06` Cmem mensile · `07` Pfor trimestrale · `08` PUN GME bimestrale · `09` TTF bimestrale · `10` PSV bimestrale · `11` Psbil bimestrale · `12` PUN GME mensile · `13` TTF mensile · `14` PSV mensile · `15` Psbil mensile · `99` Altro |
@@ -170,6 +179,7 @@ Complete content (82 rows, 14 domains):
 | `tipologia_componente` | `01` STANDARD · `02` OPZIONALE (decodes `componente.tipologia`) |
 | `macroarea` | `01` Commercializzazione quota fissa · `02` Commercializzazione quota energia · `04` Prezzo quota energia · `05` Una Tantum · `06` FER/Energia Verde |
 | `fascia` | `01` monorario/F1 · `02` F2 · `03` F3 · `04` F4 · `05` F5 · `06` F6 · `07` Peak · `08` OffPeak · `91` F2+F3 · `92` F1+F3 · `93` F1+F2 |
+| `tipologia_fasce` | `01` monorario · `02` F1, F2 · `03` F1, F2, F3 · `04` F1, F2, F3, F4 · `05` F1, F2, F3, F4, F5 · `06` F1, F2, F3, F4, F5, F6 · `07` Peak/OffPeak · `91` biorario (F1 / F2+F3) · `92` biorario (F2 / F1+F3) · `93` biorario (F3 / F1+F2) (decodes `TipoPrezzo/TIPOLOGIA_FASCE`) |
 | `unita_misura` | `01` €/Anno · `02` €/kW · `03` €/kWh · `04` €/Smc · `05` € |
 | `tipologia_condizione` | `01` Attivazione · `02` Disattivazione · `03` Recesso · `04` Offerta Pluriennale · `05` Oneri di Recesso Anticipato · `99` Altro (decodes `condizione.tipologia`) |
 | `limitante` | `01` Sì, è limitante · `02` No, non è limitante |
@@ -280,7 +290,71 @@ The log is copied across rebuilds, so it is the only historical record: the
 database keeps a single snapshot of offers, the previous file survives only as
 `offerte.db.prev` on disk. Datasette denies access to this table.
 
-## 11. Join recipes
+## 11. Decision tables — flat active offers and status
+
+These two tables are rebuilt by the ETL inside `offerte.db.new` before the swap,
+so a failed run never exposes partial data. They exist so readers with no free
+SQL (Datasette) find decoded, unit-explicit values without joining raw tables or
+parsing `extra_json`; the raw tables remain the source of truth. `etl/decisionale.py`
+is the implementation.
+
+### `offerte_attive` — one row per active offer
+
+Only offers with `data_fine` null or `>= snapshot_date` are included. The
+snapshot date is the build date, so a run is deterministic regardless of the
+wall clock. Prices are `REAL`, same numbers the raw `componente` stores, with
+the unit in the column name. They come from `componente` rows with
+`tipologia = '01'` (STANDARD; OPZIONALE rows are excluded), summed in Python
+with `Decimal`:
+
+- `unit = 03` (€/kWh), by component `fascia`: `01` → F1, `02` → F2, `03` → F3,
+  `91` → F23 (F2+F3). `07`/`08` (Peak/OffPeak) stay out because the official
+  calculation rules do not define them.
+- `unit = 01` (€/Anno) → `quota_fissa_eur_anno`, `unit = 02` (€/kW) →
+  `quota_potenza_eur_kw`, `unit = 05` (€) → `una_tantum_eur`, summed across
+  all macroareas because the column names carry the unit.
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `piva`, `cod_offerta` | TEXT | Composite primary key, same identity as `offerta` |
+| `nome` | TEXT | Offer name (seller text, untrusted) |
+| `url_offerta`, `url_sito` | TEXT | Seller page and site, as in `offerta` |
+| `tipo_cliente` | TEXT | Decoded `tipo_cliente` (`Domestico`, `Altri Usi`, …) |
+| `tipo_offerta` | TEXT | Decoded `tipo_offerta` (`Fisso`, `Variabile`, `FLAT`, `Mista`) |
+| `struttura_fasce` | TEXT | Decoded `TipoPrezzo/TIPOLOGIA_FASCE` (`monorario`, `F1, F2, F3`, `biorario (F1 / F2+F3)`, `Peak/OffPeak`, …) |
+| `durata_mesi` | INTEGER | `durata` cast to integer; `-1` = indefinite |
+| `indice` | TEXT | Decoded `idx_prezzo_energia` (`PUN Index GME (mensile)`, …); null for fixed offers |
+| `coeff_indice` | REAL | `RiferimentiPrezzoEnergia/COEFFICIENTE`; absent means `1.0` |
+| `prezzo_f1_eur_kwh`, `prezzo_f2_eur_kwh`, `prezzo_f3_eur_kwh`, `prezzo_f23_eur_kwh` | REAL | Standard €/kWh sum per band (spread for variable offers, energy price for fixed ones); null when no component for that band |
+| `quota_fissa_eur_anno` | REAL | Standard €/Anno sum; null when absent |
+| `quota_potenza_eur_kw` | REAL | Standard €/kW sum; null when absent |
+| `una_tantum_eur` | REAL | Standard € one-off sum; null when absent |
+| `modalita_pagamento` | TEXT | Decoded first `modalita_pagamento` |
+| `ambito_geografico` | TEXT | `Nazionale` when `ZoneOfferta` is absent, otherwise a decoded summary: regions and provinces by ISTAT name (`etl/zone.py`), comuni as a count and their province names |
+| `sconto_presente` | INTEGER | `1` if `extra_json` contains any `Sconto/*` path, else `0`; discounts are not subtracted |
+| `tipo_dispacciamento` | TEXT | Decoded first `tipo_dispacciamento` |
+| `domestico_residente` | TEXT | Decoded `DettaglioOfferta/DOMESTICO_RESIDENTE` (`Domestico Residente`, `Domestico NON Residente`, `Tutte`), from track v5.0 §7 |
+| `data_fine` | TEXT | ISO 8601 validity end from `offerta`; null = no expiry |
+| `snapshot_date` | TEXT | Build snapshot date |
+
+Indexes: `(tipo_cliente, tipo_offerta)`, `struttura_fasce`, `ambito_geografico`,
+`prezzo_f1_eur_kwh`, plus the primary key on `(piva, cod_offerta)`.
+
+### `stato` — one row per snapshot
+
+| Column | Type | Meaning |
+| --- | --- | --- |
+| `snapshot_date` | TEXT | Primary key; the build snapshot date |
+| `n_offerte_attive` | INTEGER | Rows in `offerte_attive` |
+| `ultimo_pun_mese` | TEXT | Latest `pun.data` of series `PUN_MENSILE` (first day of the month), null if no PUN loaded |
+| `ultimo_pun_eur_kwh` | REAL | Latest monthly PUN value converted from €/MWh to €/kWh |
+| `lambda_perdite` | REAL | Latest `parametro` value for `lambda` (decoded loss coefficient) |
+| `fonte` | TEXT | `Portale Offerte (Acquirente Unico), sezione Open data` |
+
+`python -m etl pun` refreshes `stato` in the copied DB before its atomic swap, so
+the latest PUN never lags behind the offers.
+
+## 12. Join recipes
 
 ```sql
 -- 1. one offer with its components and conditions (the canonical 1-to-many read;
@@ -321,16 +395,19 @@ HAVING righe_energia > 0;
 Rule of thumb: `offerta` alone answers questions about the offer (who, what
 type, valid when); `offerta` + `componente` answers questions about the price;
 `codifica` turns codes into labels; `extra_json` is the last resort, for
-behaviour the schema does not model yet.
+behaviour the schema does not model yet. For the published query surface, prefer
+`offerte_attive` and `stato`: they already contain the decoded decision fields.
 
-## 12. Invariants and gotchas
+## 13. Invariants and gotchas
 
 - **One snapshot per build.** The ETL writes a new file and swaps it in; the
   database never contains two `snapshot_date` values. History lives in
   `etl_run` and in `offerte.db.prev`.
 - **`(piva, cod_offerta)` is the identity** of an offer in all three offer
-  tables. Sellers reuse codes across versions, so the key is stable only within
-  a snapshot.
+  tables and in `offerte_attive`. Sellers reuse codes across versions, so the
+  key is stable only within a snapshot.
+- **Decision tables are derived.** `offerte_attive` and `stato` are rebuilt by
+  the ETL on every run; reads must treat them as a view over that snapshot.
 - **Cascade delete** guarantees no orphan component/condition, but the schema
   does not require a child to exist: in the current load every offer has at
   least one component and one condition (minimum 1, mode 4 and 1), yet queries
@@ -354,7 +431,7 @@ behaviour the schema does not model yet.
 - **Read-only access.** All readers (debug CLI, Datasette) open the file with
   `mode=ro` and `PRAGMA query_only=ON`. There is no writer other than the ETL.
 
-## 13. Regenerating the numbers in this document
+## 14. Regenerating the numbers in this document
 
 ```bash
 # per-column value distribution (any coded column)

@@ -28,7 +28,7 @@ return nothing: it only smoke-tests that the ETL and the surface start.
 
 | Path | Purpose |
 | --- | --- |
-| `etl/` | Download, XML parsing, parameters and PUN loading, schema, validation, atomic swap. Entry point: `python -m etl`. |
+| `etl/` | Download, XML parsing, parameters and PUN loading, schema, decision tables, validation, atomic swap. Entry point: `python -m etl`. |
 | `tests/` | Unit and integration tests, including XML security, ETL swap and library contracts. |
 | `deploy/` | Compose overrides, `caddy/`, `datasette/`, `systemd/` units. |
 | `docs/` | Everything about the current state of the project. Start from `docs/index.md`. |

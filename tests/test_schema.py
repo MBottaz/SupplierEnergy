@@ -59,6 +59,41 @@ COLONNE_ATTESE: dict[str, tuple[str, ...]] = {
         "percorsi_sconosciuti",
         "note",
     ),
+    "offerte_attive": (
+        "piva",
+        "cod_offerta",
+        "nome",
+        "url_offerta",
+        "url_sito",
+        "tipo_cliente",
+        "tipo_offerta",
+        "struttura_fasce",
+        "durata_mesi",
+        "indice",
+        "coeff_indice",
+        "prezzo_f1_eur_kwh",
+        "prezzo_f2_eur_kwh",
+        "prezzo_f3_eur_kwh",
+        "prezzo_f23_eur_kwh",
+        "quota_fissa_eur_anno",
+        "quota_potenza_eur_kw",
+        "una_tantum_eur",
+        "modalita_pagamento",
+        "ambito_geografico",
+        "sconto_presente",
+        "tipo_dispacciamento",
+        "domestico_residente",
+        "data_fine",
+        "snapshot_date",
+    ),
+    "stato": (
+        "snapshot_date",
+        "n_offerte_attive",
+        "ultimo_pun_mese",
+        "ultimo_pun_eur_kwh",
+        "lambda_perdite",
+        "fonte",
+    ),
 }
 
 
@@ -98,6 +133,8 @@ def test_chiavi_primarie(conn: sqlite3.Connection) -> None:
     assert chiavi["etl_run"] == ("id",)
     assert chiavi["componente"] == ()
     assert chiavi["condizione"] == ()
+    assert chiavi["offerte_attive"] == ("piva", "cod_offerta")
+    assert chiavi["stato"] == ("snapshot_date",)
 
 
 def test_offerta_richiede_chiave_e_snapshot(conn: sqlite3.Connection) -> None:
