@@ -40,6 +40,11 @@ databases:
       codifica:
         hidden: true
         description: Dizionario dei codici ufficiali del Portale Offerte.
+      fornitore:
+        hidden: true
+        description: >-
+          Ragioni sociali ufficiali dei venditori dall'export ARERA (Anagrafica
+          Operatori), una riga per partita IVA.
       parametro:
         hidden: true
         description: >-

@@ -14,6 +14,7 @@ The runtime defaults are suitable for the deployment volume:
 | `OFFERTE_DB` | `/var/lib/offerte/db/offerte.db` | active SQLite database (with `.new` and `.prev` beside it) |
 | `OFFERTE_RAW_DIR` | `/var/lib/offerte/raw` | dated raw downloads |
 | `OFFERTE_PARAMETRI` | unset | optional local parameters CSV override; when unset `scarica` downloads the dated CSV alongside the XML |
+| `OFFERTE_FORNITORI` | unset | optional local ARERA seller-names export override (.zip/.xlsx); when unset `scarica` downloads the current export from the ARERA page (a failed download is only a note) |
 
 An explicit command-line option takes precedence over its environment variable.
 `--db` remains supported by the ETL. The ETL creates and swaps
@@ -117,13 +118,14 @@ runs as the host UID/GID):
   `offerte-datasette`.
 
 The database volume holds `offerte.db`, its `.new` and `.prev` snapshots, and
-the `etl.lock` file. The ETL downloads the dated parameters CSV together with
-the XML into the raw volume. A local file remains possible as a manual override
-(`--parametri` or `OFFERTE_PARAMETRI`) mounted into the container; its filename
-must keep the `PO_Parametri_..._AAAAMMGG.csv` form because the date is read from
-it.
+the `etl.lock` file. The ETL downloads the dated parameters CSV and the ARERA
+seller export together with the XML into the raw volume. Local files remain
+possible as manual overrides (`--parametri`/`OFFERTE_PARAMETRI` and
+`--fornitori`/`OFFERTE_FORNITORI`) mounted into the container; the parameters
+filename must keep the `PO_Parametri_..._AAAAMMGG.csv` form because the date is
+read from it.
 
-Copy `.env.example` to `.env` to override the parameter CSV location, then build
+Copy `.env.example` to `.env` to override the parameter CSV or seller export location, then build
 the image and run the ETL (the database volume must be produced by the ETL
 before Datasette starts):
 

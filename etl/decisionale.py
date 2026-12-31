@@ -47,6 +47,7 @@ _COLONNE_OFFERTE_ATTIVE = (
     "piva",
     "cod_offerta",
     "nome",
+    "nome_fornitore",
     "url_offerta",
     "url_sito",
     "tipo_cliente",
@@ -72,12 +73,14 @@ _COLONNE_OFFERTE_ATTIVE = (
 )
 
 _SQL_OFFERTE = """
-SELECT piva, cod_offerta, nome, url_offerta, url_sito, tipo_cliente, tipo_offerta,
-       durata, data_fine, modalita_pagamento, tipo_dispacciamento,
-       idx_prezzo_energia, extra_json, snapshot_date
-FROM offerta
-WHERE data_fine IS NULL OR substr(data_fine, 1, 10) >= ?
-ORDER BY piva, cod_offerta
+SELECT o.piva, o.cod_offerta, o.nome, f.ragione_sociale AS nome_fornitore,
+       o.url_offerta, o.url_sito, o.tipo_cliente, o.tipo_offerta,
+       o.durata, o.data_fine, o.modalita_pagamento, o.tipo_dispacciamento,
+       o.idx_prezzo_energia, o.extra_json, o.snapshot_date
+FROM offerta AS o
+LEFT JOIN fornitore AS f ON f.piva = o.piva
+WHERE o.data_fine IS NULL OR substr(o.data_fine, 1, 10) >= ?
+ORDER BY o.piva, o.cod_offerta
 """
 
 _SQL_COMPONENTI = """
@@ -152,6 +155,7 @@ def _riga_offerta(
         "piva": riga["piva"],
         "cod_offerta": riga["cod_offerta"],
         "nome": riga["nome"],
+        "nome_fornitore": riga["nome_fornitore"],
         "url_offerta": riga["url_offerta"],
         "url_sito": riga["url_sito"],
         "tipo_cliente": etichetta("tipo_cliente", riga["tipo_cliente"]),

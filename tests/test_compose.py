@@ -174,6 +174,7 @@ def test_guida_agenti_documenta_schema_formula_e_attribuzione() -> None:
         "piva",
         "cod_offerta",
         "nome",
+        "nome_fornitore",
         "url_offerta",
         "url_sito",
         "tipo_cliente",
@@ -213,7 +214,15 @@ def test_metadati_datasette_pubblicano_tabelle_decisionali() -> None:
     assert "offerte_attive:\n        sort: prezzo_f1_eur_kwh" in metadati
     assert "stato:\n        description:" in metadati
     # Tabelle grezze nascoste ma raggiungibili all'URL diretto.
-    for tabella in ("offerta", "componente", "condizione", "codifica", "parametro", "pun"):
+    for tabella in (
+        "offerta",
+        "componente",
+        "condizione",
+        "codifica",
+        "fornitore",
+        "parametro",
+        "pun",
+    ):
         assert f"{tabella}:\n        hidden: true" in metadati
     # Fonte dei dati nei metadati.
     assert "Portale Offerte (Acquirente Unico), sezione Open data" in metadati

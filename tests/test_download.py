@@ -21,6 +21,7 @@ from etl.download import (
     controllo_url,
     pulisci_vecchi,
     scarica,
+    scarica_testo,
 )
 
 URL = "https://www.ilportaleofferte.it/portaleOfferte/resources/opendata/csv/offerteML/2026_10/PO_Offerte_E_MLIBERO_20261014.xml"
@@ -75,6 +76,7 @@ def _file_scaricati(radice: Path) -> list[Path]:
 def test_url_ammesso() -> None:
     controllo_url(URL)
     controllo_url("https://ilportaleofferte.it/opendata.xml")
+    controllo_url("https://www.arera.it/area-operatori/ricerca-operatori")
     with pytest.raises(UrlNonAmmesso):
         controllo_url("http://www.ilportaleofferte.it/opendata.xml")
     with pytest.raises(UrlNonAmmesso):
@@ -216,3 +218,23 @@ def test_esito_download_e_immutabile() -> None:
     esito = EsitoDownload(percorso=None, sha256=None, etag=None, ultima_modifica=None)
     assert esito.non_modificato is True
     assert esito.byte == 0
+
+
+def test_scarica_testo_rispetta_allowlist_limiti_e_codifica() -> None:
+    apri, richieste = _apri_con(RispostaFinta(b"<html>ciao</html>"))
+    url = "https://www.arera.it/area-operatori/ricerca-operatori"
+    assert scarica_testo(url, apri=apri) == "<html>ciao</html>"
+    assert richieste[0].full_url == url
+
+    apri, _ = _apri_con(RispostaFinta(b"x" * 100))
+    with pytest.raises(DownloadTroppoGrande):
+        scarica_testo(url, apri=apri, max_byte=50)
+
+    apri, richieste = _apri_con(RispostaFinta(b"x"))
+    with pytest.raises(UrlNonAmmesso):
+        scarica_testo("https://example.com/pagina", apri=apri)
+    assert richieste == []
+
+    apri, _ = _apri_con(errore=URLError("niente rete"))
+    with pytest.raises(DownloadFallito):
+        scarica_testo(url, apri=apri)

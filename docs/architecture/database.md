@@ -12,16 +12,17 @@ constants: the ETL replaces the database on every run.
 
 ## 1. What the database is
 
-The file is the **union of three sources plus an operational log**, not a copy
+The file is the **union of four sources plus an operational log**, not a copy
 of one file:
 
 | Group | Tables | Source |
 | --- | --- | --- |
 | Offers | `offerta`, `componente`, `condizione` | the offers XML (`PO_Offerte_E_MLIBERO_*.xml`, electricity free market) |
 | Decodings | `codifica` | the official track (PDF/tables published by Acquirente Unico for the SII), copied by hand in `etl/codifiche.py` |
+| Seller names | `fornitore` | the ARERA "Ricerca operatori" export of free-market electricity sellers (§8) |
 | Regulated values | `parametro` | the CSV `PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv` |
 | Market index | `pun` | the PUN series (monthly from the Portale Offerte "Prezzi storici") |
-| Decision tables | `offerte_attive`, `stato` | materialized by the ETL from the tables above, before the atomic swap (§11) |
+| Decision tables | `offerte_attive`, `stato` | materialized by the ETL from the tables above, before the atomic swap (§12) |
 | Operations | `etl_run` | the ETL itself (provenance, validation outcome, unknown XML paths) |
 
 `sqlite_sequence` also exists in the file: it is an internal SQLite table created
@@ -53,6 +54,11 @@ by `AUTOINCREMENT` on `etl_run.id` and must be ignored.
    │ PK (dominio, codice)        │  no real FK: joined on names
    └─────────────────────────────┘
 
+   ┌─────────────────────────────┐
+   │ fornitore                   │  1 row per VAT number in the current export
+   │ PK piva                     │  no FK: lookup by offerta.piva
+   └─────────────────────────────┘
+
    ┌─────────────────────────────┐   ┌─────────────────────────────┐
    │ parametro                   │   │ pun                        │
    │ PK (nome, riferimento)      │   │ PK (data, serie)           │
@@ -71,10 +77,12 @@ Three facts follow from the map:
 1. **`offerta` is the only entity**; `componente` and `condizione` are its
    children and have no meaning without it. The composite key `(piva,
    cod_offerta)` is what identifies an offer across the three tables.
-2. **`codifica`, `parametro`, `pun` are reference data**: they are not linked by
-   foreign keys, because they describe *codes* and *time periods*, not offers.
-   `codifica` is joined textually: the `dominio` value equals the column name
-   (e.g. `dominio = 'tipo_offerta'` decodes `offerta.tipo_offerta`).
+2. **`codifica`, `fornitore`, `parametro`, `pun` are reference data**: they are
+   not linked by foreign keys, because they describe *codes*, *seller names* and
+   *time periods*, not offers. `codifica` is joined textually: the `dominio`
+   value equals the column name (e.g. `dominio = 'tipo_offerta'` decodes
+   `offerta.tipo_offerta`). `fornitore` is looked up by `piva`; a VAT number
+   missing from the export simply has no row, so the name is `NULL`.
 3. **`etl_run` is a log, not an entity**: it records *how* the current file was
    produced, not *what* is inside it. `offerte_attive` and `stato` are derived
    convenience tables rebuilt with the same atomic swap.
@@ -239,7 +247,25 @@ band structure of an offer — `01` monorario, `03` triorario F1/F2/F3, `91`
 biorario F1/F23, `07` Peak/OffPeak (fasce `07`/`08`); it matches the `fascia` of
 the components (`docs/open_questions.md`, verified facts).
 
-## 8. `parametro` — regulated parameters
+## 8. `fornitore` — official seller names
+
+One row per VAT number present in the current ARERA export (Anagrafica
+Operatori, "Estrai tutti i venditori del mercato libero elettrico in formato
+excel"); source URL, cadence and policy are in `../open_questions.md` (verified
+facts). The ETL replaces the table on every build; if no export is available the
+table is empty and all names are `NULL`.
+
+| Column | Type | Null | Meaning |
+| --- | --- | --- | --- |
+| `piva` | TEXT | no | Seller VAT number (11 digits), primary key |
+| `ragione_sociale` | TEXT | no | Official registered name from the export |
+
+The table is a lookup, not a parent of `offerta`: an offer's `piva` may be
+absent (unknown or merged VAT number), in which case there is no row and
+`nome_fornitore` is `NULL`. `piva` and `url_sito` stay on the offer unchanged;
+names are never derived from `url_sito`.
+
+## 9. `parametro` — regulated parameters
 
 `PK (nome, riferimento)`; `riferimento` is the date in the CSV file name, so the
 same parameter can coexist for several reference dates.
@@ -257,7 +283,7 @@ Names follow a pattern: component prefix (`acc`, `arim`, `asos`, `dis`, `iva`,
 **The unit is not in the file** and is deliberately not inferred from the name:
 see `docs/open_questions.md` (verified facts) and `docs/todo/parametri-metadati.md`.
 
-## 9. `pun` — the market index
+## 10. `pun` — the market index
 
 `PK (data, serie)`. One series can be loaded at a time; the `serie` column says
 which, so a monthly and a daily series never collide.
@@ -271,7 +297,7 @@ which, so a monthly and a daily series never collide.
 `PUN_MENSILE` rows carry the first day of the month to which the monthly
 average refers. The table is empty until `python -m etl pun` has been run.
 
-## 10. `etl_run` — the run log
+## 11. `etl_run` — the run log
 
 `PK (id)` with `AUTOINCREMENT`; one row per execution, success or failure.
 
@@ -290,7 +316,7 @@ The log is copied across rebuilds, so it is the only historical record: the
 database keeps a single snapshot of offers, the previous file survives only as
 `offerte.db.prev` on disk. Datasette denies access to this table.
 
-## 11. Decision tables — flat active offers and status
+## 12. Decision tables — flat active offers and status
 
 These two tables are rebuilt by the ETL inside `offerte.db.new` before the swap,
 so a failed run never exposes partial data. They exist so readers with no free
@@ -318,6 +344,7 @@ with `Decimal`:
 | --- | --- | --- |
 | `piva`, `cod_offerta` | TEXT | Composite primary key, same identity as `offerta` |
 | `nome` | TEXT | Offer name (seller text, untrusted) |
+| `nome_fornitore` | TEXT | Official seller name from `fornitore.ragione_sociale` (LEFT JOIN on `piva`); `NULL` when the VAT number is absent from the ARERA export, never derived from `url_sito` |
 | `url_offerta`, `url_sito` | TEXT | Seller page and site, as in `offerta` |
 | `tipo_cliente` | TEXT | Decoded `tipo_cliente` (`Domestico`, `Altri Usi`, …) |
 | `tipo_offerta` | TEXT | Decoded `tipo_offerta` (`Fisso`, `Variabile`, `FLAT`, `Mista`) |
@@ -354,7 +381,7 @@ Indexes: `(tipo_cliente, tipo_offerta)`, `struttura_fasce`, `ambito_geografico`,
 `python -m etl pun` refreshes `stato` in the copied DB before its atomic swap, so
 the latest PUN never lags behind the offers.
 
-## 12. Join recipes
+## 13. Join recipes
 
 ```sql
 -- 1. one offer with its components and conditions (the canonical 1-to-many read;
@@ -398,7 +425,7 @@ type, valid when); `offerta` + `componente` answers questions about the price;
 behaviour the schema does not model yet. For the published query surface, prefer
 `offerte_attive` and `stato`: they already contain the decoded decision fields.
 
-## 13. Invariants and gotchas
+## 14. Invariants and gotchas
 
 - **One snapshot per build.** The ETL writes a new file and swaps it in; the
   database never contains two `snapshot_date` values. History lives in
@@ -431,7 +458,7 @@ behaviour the schema does not model yet. For the published query surface, prefer
 - **Read-only access.** All readers (debug CLI, Datasette) open the file with
   `mode=ro` and `PRAGMA query_only=ON`. There is no writer other than the ETL.
 
-## 14. Regenerating the numbers in this document
+## 15. Regenerating the numbers in this document
 
 ```bash
 # per-column value distribution (any coded column)

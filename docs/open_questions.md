@@ -12,12 +12,6 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
   stale series, not a broken DB). The cadence is also unknown: the last
   modification is 2026-10-07 and the series ends at 2026-09. A staleness warning
   (last month in series vs. today) is the accepted mitigation.
-- **Q2. VAT-number–seller-name mapping.** The offers track identifies the seller
-  only by VAT number. Before adding a `fornitore` table, an official source, an
-  update date and a policy for mergers/name changes/unrecognized VAT numbers are
-  needed; no guessed names. Candidates: ARERA Anagrafica Operatori and the MASE
-  EVE list. `url_sito` is not a proxy (352 distinct domains for 344 VAT numbers,
-  33 with several variants).
 - **Q3. Which code is priced when several `TIPO_DISPACCIAMENTO` are declared.**
   Only `01`, `02`, `14`, `15` and `99` enter the formula; every other code is a
   seller-declared extra (articles of del. 111/06, capacity market, Disp BT) and
@@ -70,6 +64,20 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
   The non-commercial wording governs the rest of the site: re-check before any
   commercial use. The calculation rules below are **outside** the Open data
   section: cite them, do not redistribute the files.
+- **Seller names (Q2 resolved)**: ARERA "Ricerca operatori"
+  (`https://www.arera.it/area-operatori/ricerca-operatori`), export "Estrai
+  tutti i venditori del mercato libero elettrico in formato excel"
+  (`https://www.arera.it/fileadmin/ricercaoperatori/export-mercato-vend<data_ora>.zip`).
+  The page generates the link with a timestamp in the file name and states no
+  fixed update cadence; the ETL reads the current link from the page on every
+  `scarica` run. The zip contains one `.xlsx` with `RAGIONE SOCIALE` and
+  `PARTITA IVA` (plus address, site and contacts). Policy: the latest exported
+  name for each VAT number; after a merger or rename the current VAT number
+  keeps the current name, and an old VAT number absent from the export falls
+  back to `NULL` (`piva` and `url_sito` stay in the offer and are never used to
+  guess a name); duplicate VAT numbers with different names reject the file.
+  `url_sito` is not a proxy (352 distinct domains for 344 VAT numbers, 33 with
+  several variants). Implementation: `etl/fornitori.py`.
 - **Official calculation rules** (source of every formula used by the estimate):
   “Regole per il calcolo della Spesa annua stimata per l'energia elettrica”,
   Acquirente Unico, v4.4 of 23/12/2026, 50 pages, sections 3.5 (free market EE),

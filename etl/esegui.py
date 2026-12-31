@@ -28,6 +28,7 @@ from defusedxml.common import DefusedXmlException
 from etl.caricamento import EsitoCaricamento, carica_offerte
 from etl.db import apri_db
 from etl.decisionale import aggiorna_stato, materializza_decisionale
+from etl.fornitori import carica_fornitori
 from etl.parametri import carica_parametri
 from etl.pun import EsitoPun, carica_pun, serie_mensile
 from etl.tempo import FUSO, oggi
@@ -74,6 +75,7 @@ class EsitoEsecuzione:
     note: tuple[str, ...] = ()
     n_offerte: int = 0
     n_parametri: int = 0
+    n_fornitori: int = 0
     sha256: str | None = None
     percorsi_sconosciuti: tuple[str, ...] = ()
     etl_run_id: int | None = None
@@ -90,6 +92,8 @@ def esegui(
     db: str | Path,
     snapshot_date: str | None = None,
     parametri: str | Path | None = None,
+    fornitori: str | Path | None = None,
+    avvisi: tuple[str, ...] = (),
     sorgente: str = "",
     sha256: str | None = None,
 ) -> EsitoEsecuzione:
@@ -104,9 +108,10 @@ def esegui(
 
     conn = apri_db(nuovo)
     codice: str | None = None
-    note: list[str] = []
+    note: list[str] = list(avvisi)
     caricate = EsitoCaricamento(0, 0, 0, 0, ())
     n_parametri = 0
+    n_fornitori = 0
     etl_run_id: int | None = None
     try:
         try:
@@ -114,6 +119,11 @@ def esegui(
             caricate = carica_offerte(raw_xml, conn, snapshot_date=snapshot)
             if caricate.offerte_scartate:
                 note.append(f"offerte scartate senza chiave: {caricate.offerte_scartate}")
+            if fornitori is not None:
+                try:
+                    n_fornitori = carica_fornitori(conn, fornitori).n_fornitori
+                except ValueError as errore:
+                    raise _Blocco("fornitori_non_validi", [str(errore)]) from errore
             try:
                 mancanti, n_parametri = _carica_o_controlla_parametri(conn, parametri, note)
             except ValueError as errore:
@@ -171,6 +181,7 @@ def esegui(
         note=tuple(note),
         n_offerte=caricate.n_offerte,
         n_parametri=n_parametri,
+        n_fornitori=n_fornitori,
         sha256=sha256,
         percorsi_sconosciuti=caricate.percorsi_sconosciuti,
         etl_run_id=etl_run_id,

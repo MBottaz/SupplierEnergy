@@ -13,6 +13,7 @@ from pathlib import Path
 VARIABILE_DB = "OFFERTE_DB"
 VARIABILE_RAW_DIR = "OFFERTE_RAW_DIR"
 VARIABILE_PARAMETRI = "OFFERTE_PARAMETRI"
+VARIABILE_FORNITORI = "OFFERTE_FORNITORI"
 
 NOME_DB_DEFAULT = Path("/var/lib/offerte/db/offerte.db")
 NOME_RAW_DEFAULT = Path("/var/lib/offerte/raw")
@@ -36,4 +37,10 @@ def percorso_raw_da_ambiente() -> Path:
 def percorso_parametri_da_ambiente() -> Path | None:
     """Restituisce il CSV parametri, se configurato dall'ambiente."""
     valore = os.environ.get(VARIABILE_PARAMETRI)
+    return Path(valore) if valore else None
+
+
+def percorso_fornitori_da_ambiente() -> Path | None:
+    """Restituisce l'export ARERA dei venditori, se configurato dall'ambiente."""
+    valore = os.environ.get(VARIABILE_FORNITORI)
     return Path(valore) if valore else None

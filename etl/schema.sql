@@ -77,6 +77,13 @@ CREATE TABLE IF NOT EXISTS codifica (
     PRIMARY KEY (dominio, codice)
 );
 
+-- Ragioni sociali dei venditori dall'export ARERA (Anagrafica Operatori).
+-- La PIVA assente dall'export non ha riga: il nome resta NULL, mai derivato.
+CREATE TABLE IF NOT EXISTS fornitore (
+    piva            TEXT NOT NULL PRIMARY KEY,
+    ragione_sociale TEXT NOT NULL
+);
+
 -- Parametri regolati dal CSV PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv.
 -- `riferimento` è la data nel nome del file.
 CREATE TABLE IF NOT EXISTS parametro (
@@ -114,6 +121,7 @@ CREATE TABLE IF NOT EXISTS offerte_attive (
     piva                  TEXT NOT NULL,
     cod_offerta           TEXT NOT NULL,
     nome                  TEXT,
+    nome_fornitore        TEXT,
     url_offerta           TEXT,
     url_sito              TEXT,
     tipo_cliente          TEXT,

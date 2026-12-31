@@ -1,11 +1,13 @@
 """CLI dell'ETL.
 
-- `python -m etl locale --db DB --raw FILE [--parametri CSV] [--snapshot AAAA-MM-GG]`
-  ricarica il DB a partire da un raw già scaricato (rilancio, prove, ripristino).
-- `python -m etl scarica --db DB [--url URL] [--raw-dir raw] [--parametri CSV]`
-  scarica l'XML open data e il CSV dei parametri datato (se `--parametri` non
-  è indicato), poi esegue l'ETL; l'XML è condizionale (304 o SHA-256 invariato
-  = niente da fare).
+- `python -m etl locale --db DB --raw FILE [--parametri CSV] [--fornitori FILE]
+  [--snapshot AAAA-MM-GG]` ricarica il DB a partire da un raw già scaricato
+  (rilancio, prove, ripristino).
+- `python -m etl scarica --db DB [--url URL] [--raw-dir raw] [--parametri CSV]
+  [--fornitori FILE]` scarica l'XML open data, il CSV dei parametri datato e
+  l'export ARERA dei venditori (se non indicati come file locali), poi esegue
+  l'ETL; l'XML è condizionale (304 o SHA-256 invariato = niente da fare) e un
+  export fornitori non scaricabile è solo un avviso.
 - `python -m etl pun --db DB [--file CSV | --url URL] [--raw-dir raw]`
   aggiorna il PUN mensile (serie `PUN_MENSILE`) dal CSV "Prezzi storici" del
   Portale Offerte, senza ricostruire le offerte: parte da una copia del DB in
@@ -27,6 +29,7 @@ from typing import Any
 from etl.config import (
     NOME_DB_DEFAULT,
     percorso_db_da_ambiente,
+    percorso_fornitori_da_ambiente,
     percorso_parametri_da_ambiente,
     percorso_raw_da_ambiente,
 )
@@ -37,8 +40,12 @@ from etl.download import (
     UrlNonAmmesso,
     pulisci_vecchi,
     scarica,
+    scarica_testo,
 )
 from etl.esegui import EsitoEsecuzione, esegui, esegui_pun, ultimo_run
+from etl.fornitori import URL_PAGINA as URL_PAGINA_FORNITORI
+from etl.fornitori import nome_file_raw as nome_file_fornitori
+from etl.fornitori import url_export_da_pagina
 from etl.lock import ETLInCorso, blocco_etl
 from etl.pun import URL_PUN, nome_file_raw
 from etl.tempo import oggi
@@ -63,6 +70,7 @@ ERRORI = {
     "errore_interno": "Errore interno durante il caricamento.",
     "parametri_mancanti": "Mancano parametri obbligatori nel CSV indicato.",
     "parametri_non_validi": "Il CSV dei parametri non è valido o non ha una data di riferimento.",
+    "fornitori_non_validi": "L'elenco dei fornitori non è valido o non ha le colonne attese.",
     "nessuna_offerta": "Il file raw non contiene offerte utilizzabili.",
     "troppe_poche_offerte": "Offerte troppo poche rispetto al database in uso: swap bloccato.",
     "chiavi_nulle": "Offerte senza chiave: swap bloccato.",
@@ -165,6 +173,12 @@ def _argomenti_comuni(parser: argparse.ArgumentParser) -> None:
         default=str(parametri) if parametri is not None else None,
         help="CSV dei parametri regolati (default: $OFFERTE_PARAMETRI, se impostato)",
     )
+    fornitori = percorso_fornitori_da_ambiente()
+    parser.add_argument(
+        "--fornitori",
+        default=str(fornitori) if fornitori is not None else None,
+        help="export ARERA dei venditori (.zip/.xlsx) (default: $OFFERTE_FORNITORI, se impostato)",
+    )
     parser.add_argument(
         "--snapshot",
         default=None,
@@ -179,6 +193,7 @@ def _locale(opzioni: argparse.Namespace, snapshot: str) -> int:
             db=opzioni.db,
             snapshot_date=snapshot,
             parametri=opzioni.parametri,
+            fornitori=opzioni.fornitori,
             sorgente=str(opzioni.raw),
         )
     except sqlite3.Error:
@@ -246,12 +261,21 @@ def _scarica(
         assert parametri_scaricati.percorso is not None
         percorso_parametri = parametri_scaricati.percorso
 
+    percorso_fornitori = opzioni.fornitori
+    avvisi: list[str] = []
+    if percorso_fornitori is None:
+        percorso_fornitori, avviso = _scarica_fornitori(opzioni.raw_dir, snapshot, apri=apri)
+        if avviso is not None:
+            avvisi.append(avviso)
+
     try:
         esito = esegui(
             scaricato.percorso,
             db=opzioni.db,
             snapshot_date=snapshot,
             parametri=percorso_parametri,
+            fornitori=percorso_fornitori,
+            avvisi=tuple(avvisi),
             sorgente=url,
             sha256=scaricato.sha256,
         )
@@ -261,6 +285,29 @@ def _scarica(
     if esito.esito == "ok":
         pulisci_vecchi(opzioni.raw_dir, oggi=snapshot)
     return _stampa_esecuzione(esito, snapshot, sorgente=url, sha256=scaricato.sha256)
+
+
+def _scarica_fornitori(
+    cartella_raw: str,
+    giorno: str,
+    *,
+    apri: Callable[..., AbstractContextManager[Any]] | None,
+) -> tuple[str | None, str | None]:
+    """Scarica l'export ARERA corrente; un guasto di rete è solo un avviso."""
+    try:
+        html = scarica_testo(URL_PAGINA_FORNITORI, apri=apri)
+        url = url_export_da_pagina(html)
+        scaricato = scarica(
+            url,
+            cartella_raw=cartella_raw,
+            giorno=giorno,
+            nome_file=nome_file_fornitori(giorno),
+            apri=apri,
+        )
+    except (UrlNonAmmesso, DownloadTroppoGrande, DownloadFallito, ValueError) as errore:
+        return None, f"fornitori non scaricati: {errore}"
+    assert scaricato.percorso is not None
+    return str(scaricato.percorso), None
 
 
 def _pun(
@@ -333,6 +380,7 @@ def _stampa_esecuzione(
             "sha256": esito.sha256 or sha256,
             "n_offerte": esito.n_offerte,
             "n_parametri": esito.n_parametri,
+            "n_fornitori": esito.n_fornitori,
             "percorsi_sconosciuti": list(esito.percorsi_sconosciuti),
             "etl_run_id": esito.etl_run_id,
             "note": list(esito.note),

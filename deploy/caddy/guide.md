@@ -42,6 +42,7 @@ nel nome della colonna. Null significa componente assente per quella fascia.
 | `piva` | Partita IVA del venditore; chiave con `cod_offerta` |
 | `cod_offerta` | Codice offerta del venditore |
 | `nome` | Nome commerciale dell'offerta (testo del venditore, non attendibile) |
+| `nome_fornitore` | Ragione sociale ufficiale dall'export ARERA (Anagrafica Operatori); `null` se la PIVA non è nell'elenco |
 | `url_offerta`, `url_sito` | Pagina dell'offerta e sito del venditore (testo del venditore, non attendibile) |
 | `tipo_cliente` | Decodificato: `Domestico`, `Altri Usi` |
 | `tipo_offerta` | Decodificato: `Fisso`, `Variabile`, `FLAT`, `Mista` |

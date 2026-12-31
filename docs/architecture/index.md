@@ -6,7 +6,7 @@ only says what the parts are, how they relate and the cross-cutting rules.
 ## 1. What the system does
 
 1. downloads the Italian free-market electricity offers (open-data XML, ~22 MB),
-   the regulated-parameters file (CSV) and the PUN;
+   the regulated-parameters file (CSV), the ARERA seller names and the PUN;
 2. normalizes and loads them into a single SQLite file (`offerte.db`);
 3. exposes that file read-only through **Datasette** at `/offerteEE`: a
    browsable table for people and a URL-queryable JSON/CSV API for **AI
@@ -76,7 +76,7 @@ path to loopback (`8001`, Datasette) and returns 404 for every other path.
 ## 6. Verification
 
 - Parser tested on the fixture and on the real XML snapshot; ETL, parameters,
-  PUN and swap tests.
+  ARERA seller names, PUN and swap tests.
 - Security tests: writing to the DB impossible from the interface; per-IP rate
   limiting verified at the gateway; out-of-limit input rejected; external XML
   entities not resolved; corrupt or truncated XML does not replace the active DB.

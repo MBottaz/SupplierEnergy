@@ -1,6 +1,6 @@
 # ETL
 
-The batch process that turns the three public sources into `offerte.db`. Tables
+The batch process that turns the four public sources into `offerte.db`. Tables
 and columns: `database.md`. Image, Compose service, timer and lock: see
 `deployment.md`. Facts about the real XML: `../reference/xml-validation-2026-10-14.md`.
 
@@ -17,11 +17,18 @@ and columns: `database.md`. Image, Compose service, timer and lock: see
    same time as the XML. The date in the filename is the reference date:
    stored with the values. `--parametri` (or `OFFERTE_PARAMETRI`) overrides it
    with a local file as manual fallback.
-3. **PUN**: the monthly series from the "Prezzi storici" CSV of the Portale
+3. **Seller names**: the ARERA "Ricerca operatori" export of free-market
+   electricity sellers (Anagrafica Operatori), a zip with one `.xlsx` carrying
+   `RAGIONE SOCIALE` and `PARTITA IVA`. The page publishes a timestamped link
+   that `python -m etl scarica` reads on each run; source URL, cadence and
+   merger/unmatched-VAT policy are in `../open_questions.md` (verified facts).
+   `--fornitori` (or `OFFERTE_FORNITORI`) overrides the download with a local
+   zip/xlsx.
+4. **PUN**: the monthly series from the "Prezzi storici" CSV of the Portale
    Offerte Open Data page (column `PUN (€/kWh)`, one value per month), loaded
    by `python -m etl pun` as series `PUN_MENSILE`. The URL is not dated and
    lives in `etl/pun.py` (Q1).
-4. **Calculation rules**: the official Portale Offerte documents for the annual
+5. **Calculation rules**: the official Portale Offerte documents for the annual
    expenditure and the synthetic indicators, cited with URL and version in
    `../open_questions.md` (verified facts). They are documentation, not data:
    they are cited, not downloaded or redistributed.
@@ -51,12 +58,13 @@ The full XML is never read by an agent. The parser:
 - free text from sellers: strip control characters and truncate.
 
 The DB is rebuilt from scratch on every run from the latest raw file, copying
-from the previous one only `parametro`, `pun` and `etl_run`; the decision tables
-`offerte_attive` and `stato` are materialized in the new DB before the swap
-(`database.md` §11). The PUN-only update (`python -m etl pun`) does not rebuild
-the offers: it starts from a copy of the active DB, updates `pun`, refreshes
-`stato`, and goes through the same atomic swap, so even this command never
-modifies the active DB in place.
+from the previous one only `parametro`, `pun` and `etl_run`; `fornitore` is
+rebuilt from the current ARERA export and left empty if none is supplied. The
+decision tables `offerte_attive` and `stato` are materialized in the new DB
+before the swap (`database.md` §12). The PUN-only update (`python -m etl pun`)
+does not rebuild the offers: it starts from a copy of the active DB, updates
+`pun`, refreshes `stato`, and goes through the same atomic swap, so even this
+command never modifies the active DB in place.
 
 ## Parameters file
 
@@ -78,16 +86,30 @@ From the file `data/PO_Parametri_Mercato_Libero_E_20261014.csv` (100 rows):
 - Mandatory parameters checked by the ETL (`pcv_a`, `pcv_c`, `iva_a`, `iva_c`,
   `lambda`): if missing, the swap is blocked.
 
+## Seller names
+
+`etl/fornitori.py` reads the current export with the standard library (`zip` +
+XML, no new dependency) and replaces `fornitore` with `(piva, ragione_sociale)`
+rows. It is a lookup, not a join that can fail: a `piva` absent from the export
+gets `nome_fornitore = NULL` in `offerte_attive`, while `piva` and `url_sito`
+stay unchanged. Duplicate VAT numbers with different names, a malformed zip/xlsx
+or missing columns make the explicit file invalid (`fornitori_non_validi`,
+swap blocked). If `scarica` cannot download the ARERA page/export, the run still
+succeeds with an empty mapping and a note in `etl_run`.
+
 ## Run
 
-1. Download the XML and, when not overridden, the dated parameters CSV into a
-   temporary folder with timeout, size limit (100 MB), allowlisted hosts only
-   (`www.ilportaleofferte.it`, `ilportaleofferte.it`), HTTPS only.
+1. Download the XML and, when not overridden, the dated parameters CSV and the
+   ARERA seller export into a temporary folder with timeout, size limit
+   (100 MB), allowlisted hosts only (`www.ilportaleofferte.it`,
+   `ilportaleofferte.it`, `www.arera.it`), HTTPS only. A failed seller-export
+   download is only a note; the XML and parameters failures are fatal.
 2. Raw files are saved temporarily under `raw/AAAA-MM-GG/`. After a successful
    swap they may be removed; on error they remain until diagnosis.
-3. New DB → materialize `offerte_attive` and `stato` → `PRAGMA integrity_check`
-   → checks: offers ≥ 50% of the previous run, no null or duplicate keys,
-   mandatory parameters present, latest PUN recent (warning only).
+3. New DB → load `fornitore` (if present) → materialize `offerte_attive` and
+   `stato` → `PRAGMA integrity_check` → checks: offers ≥ 50% of the previous
+   run, no null or duplicate keys, mandatory parameters present, latest PUN
+   recent (warning only).
 4. If everything passes: atomic rename, previous version as `offerte.db.prev`.
    If not: active DB untouched, error recorded in `etl_run`, exit code ≠ 0.
 5. Idempotent; overlapping runs are refused by the lock in the database

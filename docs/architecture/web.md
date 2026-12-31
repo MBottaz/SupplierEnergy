@@ -19,7 +19,7 @@ The homepage is the index; `/offerteEE` is the table to query.
 | `https://energia.firewrks.net/offerteEE` | Caddy `302` to `/offerteEE/offerte/offerte_attive?_facet=tipo_cliente&_facet=tipo_offerta&_facet=struttura_fasce&_facet=ambito_geografico`. This is the clean URL to share: the flat decision table with the useful facets already on. |
 | `https://energia.firewrks.net/offerteEE/offerte/offerte_attive?...` | The table itself, queryable via URL: `?_facet=tipo_offerta`, `?tipo_offerta__exact=Fisso` column filters, sorting, pagination, `.../offerte_attive.json`, `.../offerte_attive.csv`. |
 | `https://energia.firewrks.net/offerteEE/offerte/stato.json` | One-row freshness and reference object: snapshot date, active-offer count, latest monthly PUN and `lambda_perdite`. |
-| `https://energia.firewrks.net/offerteEE/offerte/<raw-table>` | The raw tables (`offerta`, `componente`, `condizione`, `codifica`, `pun`, `parametro`): hidden from the index and metadata listings, reachable at their direct URL. |
+| `https://energia.firewrks.net/offerteEE/offerte/<raw-table>` | The raw tables (`offerta`, `componente`, `condizione`, `codifica`, `fornitore`, `pun`, `parametro`): hidden from the index and metadata listings, reachable at their direct URL. |
 
 The redirect lives in Caddy, so no Datasette template or plugin override is
 needed, and Datasette's own links stay under `/offerteEE` through the `base_url`
@@ -59,13 +59,16 @@ The same `offerte.db` built by the ETL; restrictions live in
 
 - **Advertised:** `offerte_attive` — the flat decision table behind
   `/offerteEE`, sorted by `prezzo_f1_eur_kwh`, with decoded prices, fixed
-  charge, band structure and geographic scope; and `stato` — the one-row
-  freshness/PUN/lambda reference table. The facets on `tipo_cliente`,
+  charge, band structure, geographic scope and the official ARERA seller name
+  (`nome_fornitore`, null when the VAT number is not in the export); and
+  `stato` — the one-row freshness/PUN/lambda reference table. The facets on
+  `tipo_cliente`,
   `tipo_offerta`, `struttura_fasce`, `ambito_geografico` are set in the Caddy
   redirect, because Datasette 0.65 has no per-table facet configuration.
 - **Hidden from the index:** the raw tables `offerta`, `componente`,
-  `condizione`, `codifica`, `parametro`, `pun` (`hidden: true`). They remain
-  reachable at their direct URL, and `parametro` carries a short description
+  `condizione`, `codifica`, `fornitore`, `parametro`, `pun` (`hidden: true`).
+  They remain reachable at their direct URL, and `parametro` carries a short
+  description
   noting that values are published as-is because the CSV carries no units.
 - **Denied:** `etl_run` (operational internals) via `allow: false` in the
   metadata → `403` on the direct URL.

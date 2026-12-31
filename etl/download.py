@@ -20,7 +20,7 @@ from contextlib import AbstractContextManager
 from dataclasses import dataclass
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Any, BinaryIO
+from typing import Any, BinaryIO, cast
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import Request, urlopen
@@ -29,7 +29,7 @@ from etl.tempo import oggi
 
 #: Host da cui l'ETL può scaricare. Nessun altro, nemmeno per reindirizzamenti
 #: verso altri domini (il controllo è sull'URL richiesto).
-HOST_AMMESSI = frozenset({"www.ilportaleofferte.it", "ilportaleofferte.it"})
+HOST_AMMESSI = frozenset({"www.ilportaleofferte.it", "ilportaleofferte.it", "www.arera.it"})
 
 MAX_BYTE = 100 * 1024 * 1024
 TIMEOUT_SECONDI = 60.0
@@ -73,6 +73,39 @@ def controllo_url(url: str) -> None:
     host = (parti.hostname or "").lower()
     if host not in HOST_AMMESSI:
         raise UrlNonAmmesso(f"host non ammesso: {host!r}")
+
+
+def scarica_testo(
+    url: str,
+    *,
+    apri: Callable[..., AbstractContextManager[Any]] | None = None,
+    max_byte: int = MAX_BYTE,
+    timeout: float = TIMEOUT_SECONDI,
+) -> str:
+    """Scarica una pagina di testo (HTML) con gli stessi limiti e allowlist."""
+    controllo_url(url)
+    apri_rete = apri or _apri_predefinito
+    richiesta = Request(url, headers={}, method="GET")
+    try:
+        risposta = apri_rete(richiesta, timeout=timeout)
+    except HTTPError as errore:
+        raise DownloadFallito(f"risposta HTTP {errore.code}") from errore
+    except (URLError, TimeoutError) as errore:
+        raise DownloadFallito("richiesta non riuscita") from errore
+
+    risposta_any = cast(Any, risposta)
+    with risposta_any:
+        intestazioni = getattr(risposta_any, "headers", None)
+        dichiarati = _intero(_intestazione(intestazioni, "Content-Length"))
+        if dichiarati is not None and dichiarati > max_byte:
+            raise DownloadTroppoGrande(f"dichiarati {dichiarati} byte, tetto {max_byte}")
+        try:
+            dati = cast(bytes, risposta_any.read(max_byte + 1))
+        except http.client.IncompleteRead as errore:
+            raise DownloadFallito("scaricamento interrotto") from errore
+        if len(dati) > max_byte:
+            raise DownloadTroppoGrande(f"scaricati più di {max_byte} byte")
+        return dati.decode(_charset(intestazioni), errors="replace")
 
 
 def scarica(
@@ -208,6 +241,16 @@ def _intestazioni(etag: str | None, ultima_modifica: str | None) -> dict[str, st
     if ultima_modifica:
         intestazioni["If-Modified-Since"] = ultima_modifica
     return intestazioni
+
+
+def _charset(intestazioni: Any) -> str:
+    if intestazioni is None:
+        return "utf-8"
+    try:
+        charset = intestazioni.get_content_charset()
+    except AttributeError:
+        return "utf-8"
+    return charset or "utf-8"
 
 
 def _intestazione(intestazioni: Any, nome: str) -> str | None:

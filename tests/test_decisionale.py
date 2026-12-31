@@ -15,8 +15,10 @@ from etl.codifiche import DECODIFICHE
 from etl.db import apri_db
 from etl.decisionale import materializza_decisionale
 from etl.esegui import esegui, esegui_pun
+from etl.fornitori import carica_fornitori
 
 FIXTURE_CSV = Path(__file__).parent / "fixtures" / "PO_Parametri_Mercato_Libero_E_20261014.csv"
+FIXTURE_FORNITORI = Path(__file__).parent / "fixtures" / "arera_venditori_estratto.zip"
 FIXTURE_PUN = Path(__file__).parent / "fixtures" / "pun_storico_estratto.csv"
 SNAPSHOT = "2026-10-14"
 FONTE = "Portale Offerte (Acquirente Unico), sezione Open data"
@@ -381,3 +383,67 @@ def test_errore_etl_non_tocca_le_tabelle_decisionali(tmp_path: Path) -> None:
     with sqlite3.connect(f"file:{db}?mode=ro", uri=True) as connessione:
         assert connessione.execute("SELECT count(*) FROM offerte_attive").fetchone()[0] == 1
         assert connessione.execute("SELECT snapshot_date FROM stato").fetchone()[0] == SNAPSHOT
+
+
+def test_nome_fornitore_dall_export_con_piva_sconosciuta_a_null(
+    conn: sqlite3.Connection,
+) -> None:
+    assert carica_fornitori(conn, FIXTURE_FORNITORI).n_fornitori == 2
+    con_nome = _offerta(
+        piva="01244170526",
+        cod="CON_NOME",
+        componenti=_componente(macroarea="04", fascia="01", prezzo="0.12", unita="03"),
+    )
+    senza_nome = _offerta(
+        piva="99999999999",
+        cod="SENZA_NOME",
+        componenti=_componente(macroarea="04", fascia="01", prezzo="0.13", unita="03"),
+    )
+    assert _carica(conn, con_nome, senza_nome) == 2
+
+    riga = _riga(conn, "CON_NOME")
+    assert riga["nome_fornitore"] == "+Energia S.p.A."
+    assert riga["piva"] == "01244170526"
+    assert riga["url_sito"] == "https://fornitore.example"
+
+    sconosciuta = _riga(conn, "SENZA_NOME")
+    assert sconosciuta["nome_fornitore"] is None
+    assert sconosciuta["piva"] == "99999999999"
+    assert sconosciuta["url_sito"] == "https://fornitore.example"
+
+
+def test_etl_carica_fornitori_e_riconosce_file_non_valido(tmp_path: Path) -> None:
+    raw = tmp_path / "offerte.xml"
+    raw.write_bytes(_xml(_offerta(piva="01244170526", cod="ATTIVA1")))
+    db = tmp_path / "offerte.db"
+    esito = esegui(
+        raw,
+        db=db,
+        snapshot_date=SNAPSHOT,
+        parametri=FIXTURE_CSV,
+        fornitori=FIXTURE_FORNITORI,
+    )
+    assert esito.esito == "ok"
+    assert esito.n_fornitori == 2
+    with sqlite3.connect(f"file:{db}?mode=ro", uri=True) as connessione:
+        connessione.row_factory = sqlite3.Row
+        riga = connessione.execute(
+            "SELECT nome_fornitore, piva, url_sito FROM offerte_attive"
+        ).fetchone()
+        assert riga is not None
+        assert riga["nome_fornitore"] == "+Energia S.p.A."
+        assert riga["piva"] == "01244170526"
+        assert riga["url_sito"] == "https://fornitore.example"
+
+    rotto = tmp_path / "fornitori.zip"
+    rotto.write_text("non è uno zip")
+    errore = esegui(
+        raw,
+        db=tmp_path / "altro.db",
+        snapshot_date=SNAPSHOT,
+        parametri=FIXTURE_CSV,
+        fornitori=rotto,
+    )
+    assert errore.esito == "errore"
+    assert errore.codice == "fornitori_non_validi"
+    assert not (tmp_path / "altro.db").exists()

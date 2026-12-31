@@ -28,7 +28,7 @@ return nothing: it only smoke-tests that the ETL and the surface start.
 
 | Path | Purpose |
 | --- | --- |
-| `etl/` | Download, XML parsing, parameters and PUN loading, schema, decision tables, validation, atomic swap. Entry point: `python -m etl`. |
+| `etl/` | Download, XML parsing, parameters, ARERA seller names and PUN loading, schema, decision tables, validation, atomic swap. Entry point: `python -m etl`. |
 | `tests/` | Unit and integration tests, including XML security, ETL swap and library contracts. |
 | `deploy/` | Compose overrides, `caddy/`, `datasette/`, `systemd/` units. |
 | `docs/` | Everything about the current state of the project. Start from `docs/index.md`. |
@@ -51,13 +51,16 @@ validation leaves the active database unchanged with a non-zero exit code:
 
 ```bash
 uv run python -m etl locale --db build/offerte.db --raw path/to/offerte.xml \
-  --parametri path/to/PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv --snapshot YYYY-MM-DD
+  --parametri path/to/PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv \
+  --fornitori path/to/arera-venditori.zip --snapshot YYYY-MM-DD
 uv run python -m etl scarica --db build/offerte.db --raw-dir raw
 uv run python -m etl pun --db build/offerte.db --raw-dir raw
 ```
 
-`scarica` downloads the dated parameters CSV alongside the XML; `--parametri`
-(or `OFFERTE_PARAMETRI`) uses a local CSV instead as a manual fallback.
+`scarica` downloads the dated parameters CSV and the current ARERA seller-name
+export alongside the XML (a failed seller export is only a note); `--parametri`
+(or `OFFERTE_PARAMETRI`) and `--fornitori` (or `OFFERTE_FORNITORI`) use local
+files instead as manual fallbacks.
 
 ## Docker
 

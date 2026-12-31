@@ -14,12 +14,20 @@ from urllib.request import Request
 import pytest
 
 from etl.__main__ import main, url_parametri
+from etl.fornitori import URL_PAGINA
 from etl.pun import nome_file_raw
 from etl.tempo import oggi
 
 FIXTURE = Path(__file__).parent / "fixtures" / "offerta_estratto.xml"
 CSV = Path(__file__).parent / "fixtures" / "PO_Parametri_Mercato_Libero_E_20261014.csv"
 PUN = Path(__file__).parent / "fixtures" / "pun_storico_estratto.csv"
+FORNITORI = Path(__file__).parent / "fixtures" / "arera_venditori_estratto.zip"
+PAGINA_FORNITORI = (
+    b'<a href="/fileadmin/ricercaoperatori/export-mercato-vend31_12_2026_09_35_02.zip">Scarica</a>'
+)
+EXPORT_FORNITORI = (
+    "https://www.arera.it/fileadmin/ricercaoperatori/export-mercato-vend31_12_2026_09_35_02.zip"
+)
 URL = (
     "https://www.ilportaleofferte.it/portaleOfferte/resources/opendata/csv/offerteML/"
     "2026_10/PO_Offerte_E_MLIBERO_20261014.xml"
@@ -225,7 +233,14 @@ def test_scarica_scarica_xml_e_parametri(
         "https://ilportaleofferte.it/portaleOfferte/resources/opendata/csv/parametriML/"
         "2026_10/PO_Parametri_Mercato_Libero_E_20261014.csv"
     )
-    apri, richieste = rete_per_url({URL: FIXTURE.read_bytes(), csv_url: CSV.read_bytes()})
+    apri, richieste = rete_per_url(
+        {
+            URL: FIXTURE.read_bytes(),
+            csv_url: CSV.read_bytes(),
+            URL_PAGINA: PAGINA_FORNITORI,
+            EXPORT_FORNITORI: FORNITORI.read_bytes(),
+        }
+    )
 
     assert (
         main(
@@ -248,13 +263,18 @@ def test_scarica_scarica_xml_e_parametri(
     esito = _output(capsys)
     assert esito["esito"] == "ok"
     assert esito["n_parametri"] == 6
-    assert richieste == [URL, csv_url]
+    assert esito["n_fornitori"] == 2
+    assert richieste == [URL, csv_url, URL_PAGINA, EXPORT_FORNITORI]
     assert (raw / "2026-10-14" / CSV.name).read_bytes() == CSV.read_bytes()
+    assert (raw / "2026-10-14" / "ARERA_Venditori_Mercato_Libero_E_20261014.zip").read_bytes() == (
+        FORNITORI.read_bytes()
+    )
     with sqlite3.connect(db) as conn:
         assert conn.execute("SELECT count(*) FROM parametro").fetchone() == (6,)
         assert conn.execute("SELECT DISTINCT riferimento FROM parametro").fetchone() == (
             "2026-10-14",
         )
+        assert conn.execute("SELECT count(*) FROM fornitore").fetchone() == (2,)
 
 
 def test_scarica_parametri_mancanti_bloccano_lo_swap(
@@ -263,7 +283,14 @@ def test_scarica_parametri_mancanti_bloccano_lo_swap(
     db = tmp_path / "offerte.db"
     raw = tmp_path / "raw"
     parziale = b"nome_parametro,valore,descrizione\npcv_a,23.04,Quota fissa\n"
-    apri, _ = rete_per_url({URL: FIXTURE.read_bytes(), url_parametri("2026-10-14"): parziale})
+    apri, _ = rete_per_url(
+        {
+            URL: FIXTURE.read_bytes(),
+            url_parametri("2026-10-14"): parziale,
+            URL_PAGINA: PAGINA_FORNITORI,
+            EXPORT_FORNITORI: FORNITORI.read_bytes(),
+        }
+    )
 
     assert (
         main(
@@ -307,6 +334,8 @@ def test_scarica_con_parametri_manuali_non_scarica_il_csv(
                 URL,
                 "--parametri",
                 str(CSV),
+                "--fornitori",
+                str(FORNITORI),
                 "--snapshot",
                 "2026-10-14",
             ],
@@ -314,8 +343,76 @@ def test_scarica_con_parametri_manuali_non_scarica_il_csv(
         )
         == 0
     )
-    assert _output(capsys)["n_parametri"] == 6
+    esito = _output(capsys)
+    assert esito["n_parametri"] == 6
+    assert esito["n_fornitori"] == 2
     assert richieste == [URL]
+
+
+def test_scarica_senza_export_fornitori_prosegue_con_avviso(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "offerte.db"
+    raw = tmp_path / "raw"
+    csv_url = url_parametri("2026-10-14")
+    apri, richieste = rete_per_url(
+        {
+            URL: FIXTURE.read_bytes(),
+            csv_url: CSV.read_bytes(),
+            URL_PAGINA: b"<html>nessun link export</html>",
+        }
+    )
+    assert (
+        main(
+            [
+                "scarica",
+                "--db",
+                str(db),
+                "--raw-dir",
+                str(raw),
+                "--url",
+                URL,
+                "--snapshot",
+                "2026-10-14",
+            ],
+            apri=apri,
+        )
+        == 0
+    )
+    esito = _output(capsys)
+    assert esito["esito"] == "ok"
+    assert esito["n_fornitori"] == 0
+    note = esito["note"]
+    assert isinstance(note, list)
+    assert any("fornitori non scaricati" in str(voce) for voce in note)
+    assert richieste == [URL, csv_url, URL_PAGINA]
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT count(*) FROM fornitore").fetchone() == (0,)
+
+
+def test_locale_con_fornitori(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    db = tmp_path / "offerte.db"
+    assert (
+        main(
+            [
+                "locale",
+                "--db",
+                str(db),
+                "--raw",
+                str(FIXTURE),
+                "--fornitori",
+                str(FORNITORI),
+                "--snapshot",
+                "2026-10-14",
+            ]
+        )
+        == 0
+    )
+    esito = _output(capsys)
+    assert esito["esito"] == "ok"
+    assert esito["n_fornitori"] == 2
+    with sqlite3.connect(db) as conn:
+        assert conn.execute("SELECT count(*) FROM fornitore").fetchone() == (2,)
 
 
 def test_scarica_non_fa_nulla_se_lo_sha_non_cambia(

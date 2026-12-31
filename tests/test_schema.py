@@ -46,6 +46,7 @@ COLONNE_ATTESE: dict[str, tuple[str, ...]] = {
     ),
     "condizione": ("piva", "cod_offerta", "tipologia", "descrizione", "limitante"),
     "codifica": ("dominio", "codice", "descrizione"),
+    "fornitore": ("piva", "ragione_sociale"),
     "parametro": ("nome", "valore", "descrizione", "riferimento"),
     "pun": ("data", "valore_eur_mwh", "serie"),
     "etl_run": (
@@ -63,6 +64,7 @@ COLONNE_ATTESE: dict[str, tuple[str, ...]] = {
         "piva",
         "cod_offerta",
         "nome",
+        "nome_fornitore",
         "url_offerta",
         "url_sito",
         "tipo_cliente",
@@ -128,6 +130,7 @@ def test_chiavi_primarie(conn: sqlite3.Connection) -> None:
     }
     assert chiavi["offerta"] == ("piva", "cod_offerta")
     assert chiavi["codifica"] == ("dominio", "codice")
+    assert chiavi["fornitore"] == ("piva",)
     assert chiavi["parametro"] == ("nome", "riferimento")
     assert chiavi["pun"] == ("data", "serie")
     assert chiavi["etl_run"] == ("id",)
