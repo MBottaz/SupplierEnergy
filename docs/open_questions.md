@@ -40,9 +40,6 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
   (`docs/architecture/deployment.md`).
 - **TD3. Deployments and updates are manual** (`git pull`, build, `up -d`):
   deliberate, no auto-deploy polling. See `todo/operations-runbook.md`.
-- **TD4. Monolithic modules.** `etl/__main__.py`
-  (parsing, dispatch, printing) and `etl/esegui.py` (validation/swap helpers) mix
-  concerns.
 - **TD6. `Sconto/*` is stored as parallel lists.** `extra_json` keeps each
   discount field as its own list, and in 55 offers the lists have different
   lengths: pairing the fields of one discount by index is lossy. Structured

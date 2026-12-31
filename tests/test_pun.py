@@ -191,6 +191,6 @@ def test_pun_mensile_assente_da_avviso(tmp_path: Path) -> None:
 
 
 def _nota(conn: sqlite3.Connection, giorno: str) -> str | None:
-    from etl.esegui import _nota_pun
+    from etl.validazione import nota_pun
 
-    return _nota_pun(conn, giorno=giorno)
+    return nota_pun(conn, giorno=giorno)
