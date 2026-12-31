@@ -10,11 +10,12 @@ colonna `PUN (€/kWh)`. Le altre colonne (PSV, CMEM, …) riguardano il gas e s
 ignorano. L'unità di misura è scritta nell'intestazione della colonna: il valore
 si converte in €/MWh moltiplicando per 1000, senza indovinare formati diversi.
 
-La serie salvata è `PUN_MENSILE`: un valore per mese, senza dire come è pesato.
-Che sia la media aritmetica dei PUN giornalieri o il PUN Index GME ponderato per
-le quantità è una questione aperta (docs/open_questions.md): si salva il dato
-così come pubblicato e la scelta dell'indice per una singola offerta spetta al
-calcolo (fase 4), non a questo modulo.
+La serie salvata è `PUN_MENSILE`: un valore per mese. Il valore mensile è la
+media aritmetica mensile del PUN Index GME (ARERA PLACET, delibera 555/2017/R/com
+comma 20.1), dove ogni valore di intervallo è ponderato per le quantità di
+MGP (GME DTF n. 25 MPE); non è una media mensile ponderata per i volumi. Si
+salva il dato così come pubblicato e la scelta dell'indice per una singola
+offerta spetta al calcolo, non a questo modulo.
 """
 
 from __future__ import annotations

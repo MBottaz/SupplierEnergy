@@ -7,26 +7,29 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
 
 - **Q1. Stability of the Prezzi storici file URL and its update cadence.** The
   monthly PUN CSV sits in `resources/cms/documents/` with an opaque name and no
-  date: if the Portale replaces it, the download fails. The URL is a constant in
-  `etl/pun.py` and can be overridden with `--url`; the failure is contained (a
-  stale series, not a broken DB). The cadence is also unknown: the last
-  modification is 2026-10-07 and the series ends at 2026-09. A staleness warning
-  (last month in series vs. today) is the accepted mitigation.
-- **Q3. Which code is priced when several `TIPO_DISPACCIAMENTO` are declared.**
-  Only `01`, `02`, `14`, `15` and `99` enter the formula; every other code is a
-  seller-declared extra (articles of del. 111/06, capacity market, Disp BT) and
-  is ignored. The official rules are silent when a list contains more than one
-  priced code: 156 offers declare both `01` and `99` (a parameter value and a
-  seller value), 60 declare none of them.
-- **Q4. Composition of the TIDE dispacciamento value.** The rules price code
-  `01` as the TIDE corrispettivo; the parameters file has `cdispd` plus `msd`,
-  `modeol`, `uniess`, `terna`, `interr`, `capprod`. Whether `cdispd` already
-  includes them is not documented: summing could double-count.
-- **Q5. Monthly PUN weighting in "Prezzi storici".** The file publishes one
-  value per month without stating the method. The GME PUN Index is by
-  definition quantity-weighted on the MGP, and the Portale does not use it for
-  variable offers anyway (it uses quarterly forwards); the file is only a
-  scenario index for us. Confirmation or a documented caveat is needed.
+  date: if the Portale replaces it, the download fails. The Open Data page still
+  links the same URL and states “Ultimo aggiornamento: 07-10-2026”; the CSV
+  responds with `Last-Modified: Wed, 07 Oct 2026 11:29:41 GMT` and its series
+  ends at 2026-09 (checked 2026-12-31), while the ARERA PLACET workbook already
+  publishes PUN Index GME for 2026-10 and 2026-11. The update cadence is
+  therefore not monthly/reliable. The URL is a constant in `etl/pun.py` and can
+  be overridden with `--url`; the failure is contained (a stale series, not a
+  broken DB). A staleness warning (last month in series vs. today) is the
+  accepted mitigation.
+- **Q3. How `01` and `99` combine when both `TIPO_DISPACCIAMENTO` codes are
+  declared.** Track v5.0 §1 point 10 makes the section repeatable: different
+  codes may coexist, the same code cannot repeat (validation error 15), code
+  `14` is the only one allowed for domestic offers (error 583), codes `11`–`13`
+  are applied alternatively according to the customer's tutela service, and
+  code `99` “può includere o aggiungersi ai precedenti”. Codes `09` and `10`
+  are capacity-market charges (STG/MT) and `13` is DispBT (commercializzazione,
+  rules v4.4 §3.5.2). Rules v4.4 §3.5.3.2 still give separate formulas for
+  `01`, `02`, `14`, `15` and `99` only. The remaining ambiguity is whether a
+  declared `99` value is already included in `01` or must be added: in the
+  current load 164 offers declare both `01` and `99`, and their `NOME`/value
+  pairs are mostly capacity-market-like but not distinguishable by an official
+  rule; 65 offers declare none of `01`/`02`/`14`/`15`/`99`. A convention is
+  needed before pricing them.
 
 ## Technical debt
 
@@ -111,3 +114,36 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
 - **"Prezzi storici" as the source of the monthly PUN**: `;`-separated CSV in
   cp1252, columns `AnnoMese` (`AAAAMM`) and `PUN (€/kWh)`, one value per month
   since 2020, converted to €/MWh, stored series `PUN_MENSILE` (`etl/pun.py`).
+- **Monthly PUN weighting (Q5 resolved)**: the monthly PUN Index GME is the
+  arithmetic monthly mean of the interval PUN Index GME values, not a
+  month-level quantity-weighted average. GME DTF n. 25 MPE of 31/12/2024
+  defines the PUN Index GME for each minimum market time interval as the
+  average of zonal prices weighted by the quantities purchased on the MGP.
+  ARERA's PLACET publication (“Valore consuntivo medio aritmetico mensile del
+  PUN Index GME differenziato per fasce”, comma 20.1 of deliberation
+  555/2017/R/com,
+  `https://www.arera.it/fileadmin/allegati/consumatori/offerte_placet/11-26_pubblicazione_prezzo_PLACET_EEL.xlsx`)
+  labels the monthly value “media aritmetica mensile” and matches the Prezzi
+  storici column exactly for 2025-01–2026-09 (e.g. 2026-09: 0.207542 €/kWh);
+  the same workbook already has 2026-10 (0.230817) and 2026-11 (0.248848).
+  The Portale does not use this index for variable offers (it uses quarterly
+  forwards); the series is only a scenario index for us.
+- **Dispacciamento parameter composition (Q4 resolved)**: TIDE rev. 4
+  (227/2025/R/eel Allegato A, art. 4–25.2) defines the dispacciamento charge as
+  the sum of the Terna components (uplift/MSD, essential units, Terna costs,
+  modulation, missed production, other items); capacity production
+  (`capprod`) was removed and replaced by the capacity market. In the
+  2026-10-14 parameter file, `cdispd` = average of `cpty_mrkt_1..3`
+  (0.005899) + `msd` + `modeol` + `uniess` + `terna` + `interr` + `capprod`
+  (0.010877) = 0.016776 exactly; its description matches the rules' `CdispD`
+  (code `14`, TIDE + capacity average). Hence `cdispd` already includes the
+  listed Terna components and must not be summed with them: code `01` prices
+  the TIDE value (the Terna components, without capacity), code `14` prices
+  `cdispd`.
+- **Track semantics of `TIPO_DISPACCIAMENTO`**: track v5.0 §1 point 10 and
+  §7: the section is repeatable, different codes coexist and the same code
+  cannot repeat (error 15); `14` is the only code allowed for domestic offers
+  (error 583); `11`–`13` are applied alternatively according to the customer's
+  tutela service; `99` may include or add to the previous codes; `09` and `10`
+  are capacity-market charges (STG/MT) and `13` is DispBT. See Q3 for the
+  unresolved `01` + `99` combination.
