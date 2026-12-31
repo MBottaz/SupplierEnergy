@@ -1,5 +1,10 @@
 # Reload Datasette automatically after a DB swap
 
+Done: 2026-12-31 (commit a4b4aae)
+Outcome: `serve.py` supervises Datasette and restarts it on DB inode change; the
+systemd unit has no post-run restart; TD2 is removed from
+`docs/open_questions.md`.
+
 Depends on: —
 Open questions: TD2
 
