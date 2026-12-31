@@ -125,10 +125,29 @@ def test_caddy_instrada_offerte_con_prefisso_rimosso() -> None:
     # doppi (base_url). `redir` resta di primo livello: dentro `handle` Caddy
     # leggerebbe il primo argomento come matcher di percorso.
     assert "handle_path /offerteEE/*" in testo
-    assert 'redir /offerteEE "/offerteEE/offerte/offerta?' in testo
-    assert "_nocol=extra_json" in testo
+    assert 'redir /offerteEE "/offerteEE/offerte/offerte_attive?' in testo
+    for facet in (
+        "_facet=tipo_cliente",
+        "_facet=tipo_offerta",
+        "_facet=struttura_fasce",
+        "_facet=ambito_geografico",
+    ):
+        assert facet in testo
     assert "reverse_proxy 127.0.0.1:8001" in testo
     assert "/mcp" not in testo
+
+
+def test_metadati_datasette_pubblicano_tabelle_decisionali() -> None:
+    metadati = (DATASETTE / "metadata.yaml").read_text(encoding="utf-8")
+
+    # Tabella principale e stato in evidenza, con ordinamento predefinito.
+    assert "offerte_attive:\n        sort: prezzo_f1_eur_kwh" in metadati
+    assert "stato:\n        description:" in metadati
+    # Tabelle grezze nascoste ma raggiungibili all'URL diretto.
+    for tabella in ("offerta", "componente", "condizione", "codifica", "parametro", "pun"):
+        assert f"{tabella}:\n        hidden: true" in metadati
+    # Fonte dei dati nei metadati.
+    assert "Portale Offerte (Acquirente Unico), sezione Open data" in metadati
 
 
 def test_override_locale_esiste_e_non_pubblica() -> None:

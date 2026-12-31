@@ -15,9 +15,10 @@ The homepage is the index; `/offerteEE` is the table to query.
 | URL | What it is |
 |---|---|
 | `https://energia.firewrks.net/` | Instruction index, served by Caddy from `deploy/caddy/index.html`: what the service is, how to query the offers (link to `/offerteEE`) for people and agents, the Portale Offerte source citation and the contact. |
-| `https://energia.firewrks.net/offerteEE` | Caddy `302` to `/offerteEE/offerte/offerta?_facet=tipo_offerta&_facet=tipo_cliente&_facet=idx_prezzo_energia&_nocol=extra_json`. This is the clean URL to share: the offers table with the useful facets already on and the raw `extra_json` column hidden. |
-| `https://energia.firewrks.net/offerteEE/offerte/offerta?...` | The table itself, queryable via URL: `?_facet=tipo_offerta`, `?tipo_offerta__exact=02` column filters, sorting, pagination, `.../offerta.json`, `.../offerta.csv`. |
-| `https://energia.firewrks.net/offerteEE/offerte/<other-table>` | The remaining tables (`componente`, `condizione`, `codifica`, `pun`, `parametro`), reachable but not advertised from the homepage. |
+| `https://energia.firewrks.net/offerteEE` | Caddy `302` to `/offerteEE/offerte/offerte_attive?_facet=tipo_cliente&_facet=tipo_offerta&_facet=struttura_fasce&_facet=ambito_geografico`. This is the clean URL to share: the flat decision table with the useful facets already on. |
+| `https://energia.firewrks.net/offerteEE/offerte/offerte_attive?...` | The table itself, queryable via URL: `?_facet=tipo_offerta`, `?tipo_offerta__exact=Fisso` column filters, sorting, pagination, `.../offerte_attive.json`, `.../offerte_attive.csv`. |
+| `https://energia.firewrks.net/offerteEE/offerte/stato.json` | One-row freshness and reference object: snapshot date, active-offer count, latest monthly PUN and `lambda_perdite`. |
+| `https://energia.firewrks.net/offerteEE/offerte/<raw-table>` | The raw tables (`offerta`, `componente`, `condizione`, `codifica`, `pun`, `parametro`): hidden from the index and metadata listings, reachable at their direct URL. |
 
 The redirect lives in Caddy, so no Datasette template or plugin override is
 needed, and Datasette's own links stay under `/offerteEE` through the `base_url`
@@ -55,19 +56,21 @@ root filesystem, all capabilities dropped and no `new privileges`.
 The same `offerte.db` built by the ETL; restrictions live in
 `deploy/datasette/metadata.yaml` and in the settings only — no schema change.
 
-- **Advertised:** `offerta` — the table behind `/offerteEE`, sorted by `nome`.
-  The facets on `tipo_offerta`, `tipo_cliente`, `idx_prezzo_energia` are set in
-  the Caddy redirect, because Datasette 0.65 has no per-table facet
-  configuration.
-- **Reachable, not advertised:** `componente`, `condizione`, `codifica`, `pun`,
-  `parametro`; the metadata carries a short description, including the note that
-  parameter values are published as-is because the CSV carries no units.
+- **Advertised:** `offerte_attive` — the flat decision table behind
+  `/offerteEE`, sorted by `prezzo_f1_eur_kwh`, with decoded prices, fixed
+  charge, band structure and geographic scope; and `stato` — the one-row
+  freshness/PUN/lambda reference table. The facets on `tipo_cliente`,
+  `tipo_offerta`, `struttura_fasce`, `ambito_geografico` are set in the Caddy
+  redirect, because Datasette 0.65 has no per-table facet configuration.
+- **Hidden from the index:** the raw tables `offerta`, `componente`,
+  `condizione`, `codifica`, `parametro`, `pun` (`hidden: true`). They remain
+  reachable at their direct URL, and `parametro` carries a short description
+  noting that values are published as-is because the CSV carries no units.
 - **Denied:** `etl_run` (operational internals) via `allow: false` in the
   metadata → `403` on the direct URL.
-- **Hidden by default:** `extra_json` (raw unknown XML paths / discount
-  fragments) through `_nocol=extra_json` in the landing redirect. Datasette
-  0.65 has no column configuration, so a hand-written `.../offerta` URL without
-  `_nocol` still shows the column.
+- **No `extra_json` clutter:** `offerte_attive` is a flat table with one column
+  per decision field, so `.json` and `.csv` exports carry no raw `extra_json`
+  column; raw XML paths stay in the hidden `offerta`/`componente` tables.
 - Source cited in the metadata and on the homepage: *Portale Offerte (Acquirente
   Unico), sezione Open data*.
 
@@ -102,7 +105,7 @@ are `--setting` flags in that script.
 Caddy route order in `deploy/caddy/Caddyfile`:
 
 ```caddyfile
-redir /offerteEE "/offerteEE/offerte/offerta?_facet=...&_nocol=extra_json" 302
+redir /offerteEE "/offerteEE/offerte/offerte_attive?_facet=tipo_cliente&_facet=tipo_offerta&_facet=struttura_fasce&_facet=ambito_geografico" 302
 
 handle_path /offerteEE/* {
 	rate_limit { zone datasette_per_ip { key {remote_host} events 60 window 1m } }
@@ -115,7 +118,7 @@ Two details that matter:
 - **`handle_path`, not `handle`**: Datasette receives the path without the
   `/offerteEE` prefix and adds it back to every generated link through
   `base_url`. Proxying the prefixed path instead makes Datasette emit doubled
-  links (`/offerteEE/offerteEE/offerte/offerta.json`).
+  links (`/offerteEE/offerteEE/offerte/offerte_attive.json`).
 - **`redir` at site-block level**: inside a `handle` block Caddy reads the first
   argument as a path matcher (`redir "/x" 302` becomes matcher `/x`, target
   `302`).
@@ -130,9 +133,9 @@ unchanged until restart). Every ETL run must therefore be followed by
 
 ```bash
 just datasette-locale          # wraps `docker compose -f compose.yml -f deploy/compose.local.yml up -d offerte-datasette`
-curl -i http://127.0.0.1:8001/offerte/offerta.json?_size=1
+curl -i http://127.0.0.1:8001/offerte/offerte_attive.json?_size=1
 ```
 
 Without the Caddy prefix, the redirect is not exercised: request the table
-directly (`/offerte/offerta`, not `/offerteEE/offerte/offerta`), because
+directly (`/offerte/offerte_attive`, not `/offerteEE/offerte/offerte_attive`), because
 Datasette rewrites prefixed paths as if the proxy had stripped them.

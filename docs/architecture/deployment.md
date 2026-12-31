@@ -309,13 +309,14 @@ docker compose --profile etl run --rm offerte-etl
 docker compose up -d offerte-datasette caddy
 
 # 4. verify on the host loopback
-curl -fsS 'http://127.0.0.1:8001/offerte/etl_run.json?_size=1'   # 200
+curl -fsS 'http://127.0.0.1:8001/offerte/offerte_attive.json?_size=1'   # 200
 
 # 5. verify through Caddy (public TLS)
 curl -fsS -o /dev/null -w '%{http_code}\n' https://energia.firewrks.net/                 # 200 homepage
 curl -s  -o /dev/null -w '%{http_code}\n' https://energia.firewrks.net/offerteEE          # 302 -> table
-curl -fsS 'https://energia.firewrks.net/offerteEE/offerte/offerta.json?_facet=tipo_offerta&_size=1'
+curl -fsS 'https://energia.firewrks.net/offerteEE/offerte/offerte_attive.json?_facet=tipo_offerta&_size=1'
 curl -s  -o /dev/null -w '%{http_code}\n' 'https://energia.firewrks.net/offerteEE/offerte.json?sql=select+1'   # 403
+curl -s  -o /dev/null -w '%{http_code}\n' 'https://energia.firewrks.net/offerteEE/offerte/etl_run.json'       # 403
 ```
 
 The Datasette port `8001` is bound to host loopback only and is never opened in
@@ -415,7 +416,7 @@ volume, is shared between containers and is released even on error or
 termination. If it is already held, the ETL exits with code 3 and a structured
 `etl_in_corso` error, without touching the database.
 
-Datasette readiness is its Compose healthcheck (`offerte/offerta.json?_size=1`
+Datasette readiness is its Compose healthcheck (`offerte/offerte_attive.json?_size=1`
 on `127.0.0.1:8001`): it becomes healthy only when the database is readable
 read-only. The service never creates an empty database: an uninitialized volume
 stays a controlled error, not a silently empty database.

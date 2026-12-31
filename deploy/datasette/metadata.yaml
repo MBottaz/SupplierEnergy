@@ -1,4 +1,4 @@
-# Metadati Datasette per `offerte.db` (docs/datasette_offerteEE.md).
+# Metadati Datasette per `offerte.db` (docs/architecture/web.md §3).
 # Datasette 0.65 non accetta un file di configurazione: le impostazioni sono
 # in `serve.sh`, qui stanno solo metadati e permessi.
 title: Offerte energia — mercato libero
@@ -12,20 +12,43 @@ about_url: https://energia.firewrks.net/
 databases:
   offerte:
     tables:
-      # Interni operativi dell'ETL: negati anche all'URL diretto.
-      etl_run:
-        allow: false
+      # Tabelle decisionali: superficie pubblica principale.
+      offerte_attive:
+        sort: prezzo_f1_eur_kwh
+        description: >-
+          Offerte attive in formato piatto: prezzi per fascia già decodificati e
+          con unità nel nome della colonna, quota fissa, ambito geografico e
+          condizioni principali. Una riga per offerta.
+      stato:
+        description: >-
+          Una riga con la data dello snapshot, il numero di offerte attive,
+          l'ultimo PUN mensile e il coefficiente di perdite lambda.
+      # Tabelle grezze: raggiungibili all'URL diretto ma nascoste dall'indice.
       offerta:
-        sort: nome
+        hidden: true
         description: >-
           Una riga per offerta (venditore + codice offerta). I prezzi stanno in
           `componente`, le condizioni in `condizione`.
       componente:
+        hidden: true
         description: >-
           Componenti di prezzo in formato long: una riga per fascia (F1/F2/F3)
           più le quote fisse. `prezzo` è espresso in `unita_misura`.
+      condizione:
+        hidden: true
+        description: Condizioni contrattuali delle offerte.
+      codifica:
+        hidden: true
+        description: Dizionario dei codici ufficiali del Portale Offerte.
       parametro:
+        hidden: true
         description: >-
           Parametri regolati dal CSV del Portale Offerte, pubblicati come sono:
           il CSV non riporta le unità di misura, quindi `valore` è una stringa
           senza unità (docs/open_questions.md, Q3).
+      pun:
+        hidden: true
+        description: Serie mensile del PUN in €/MWh.
+      # Interni operativi dell'ETL: negati anche all'URL diretto.
+      etl_run:
+        allow: false
