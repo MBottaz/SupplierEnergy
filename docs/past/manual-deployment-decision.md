@@ -1,5 +1,9 @@
 # Reclassify manual deployments as a deliberate decision
 
+Done: 2026-12-31 (commit 0690ae4)
+Outcome: TD3 removed from `docs/open_questions.md`; deployment runbook keeps the
+manual/no-polling rule as a deliberate choice and no dangling card reference.
+
 Depends on: —
 Open questions: TD3
 
