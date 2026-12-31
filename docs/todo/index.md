@@ -5,5 +5,4 @@ AI agents and humans. Simplifications come first. One card per markdown file in
 this folder; each file appears exactly once. Move completed cards to
 `docs/past/` (`../AGENTS.md`).
 
-1. [parametri-download](parametri-download.md) — auto-download the parameters CSV alongside the XML so the daily ETL runs unattended (TD1).
-2. [fornitore-nome-ufficiale](fornitore-nome-ufficiale.md) — add official VAT-to-supplier-name mapping once an official source is verified (Q2).
+1. [fornitore-nome-ufficiale](fornitore-nome-ufficiale.md) — add official VAT-to-supplier-name mapping once an official source is verified (Q2).

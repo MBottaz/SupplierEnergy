@@ -1,5 +1,11 @@
 # Automatic parameters CSV download
 
+Done: 2026-12-31 (commit 20aa61e)
+Outcome: `python -m etl scarica` downloads the dated parameters CSV from the
+allowlisted `ilportaleofferte.it` host alongside the XML; invalid filenames and
+missing mandatory parameters still block the swap; `--parametri` remains the
+manual override.
+
 Depends on: —
 Open questions: —
 
