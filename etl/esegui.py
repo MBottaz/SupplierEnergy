@@ -114,7 +114,10 @@ def esegui(
             caricate = carica_offerte(raw_xml, conn, snapshot_date=snapshot)
             if caricate.offerte_scartate:
                 note.append(f"offerte scartate senza chiave: {caricate.offerte_scartate}")
-            mancanti, n_parametri = _carica_o_controlla_parametri(conn, parametri, note)
+            try:
+                mancanti, n_parametri = _carica_o_controlla_parametri(conn, parametri, note)
+            except ValueError as errore:
+                raise _Blocco("parametri_non_validi", [str(errore)]) from errore
             materializza_decisionale(conn, snapshot_date=snapshot)
             _validazioni(
                 conn,

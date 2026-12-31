@@ -29,7 +29,7 @@ from etl.tempo import oggi
 
 #: Host da cui l'ETL può scaricare. Nessun altro, nemmeno per reindirizzamenti
 #: verso altri domini (il controllo è sull'URL richiesto).
-HOST_AMMESSI = frozenset({"www.ilportaleofferte.it"})
+HOST_AMMESSI = frozenset({"www.ilportaleofferte.it", "ilportaleofferte.it"})
 
 MAX_BYTE = 100 * 1024 * 1024
 TIMEOUT_SECONDI = 60.0

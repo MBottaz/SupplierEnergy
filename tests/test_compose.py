@@ -50,18 +50,20 @@ def test_utente_e_permessi_etl() -> None:
     assert "cap_drop" in testo
 
 
-def test_etl_usa_il_nome_del_csv_parametri_con_la_data() -> None:
+def test_etl_scarica_i_parametri_senza_mount_manuale() -> None:
     testo = COMPOSE.read_text(encoding="utf-8")
+    locale = COMPOSE_LOCALE.read_text(encoding="utf-8")
 
-    assert "OFFERTE_PARAMETRI_DIR" in testo
-    assert "OFFERTE_PARAMETRI_NOME" in testo
-    assert "PO_Parametri_Mercato_Libero_E_" in testo
+    assert "OFFERTE_PARAMETRI" not in testo
+    assert "./data" not in testo
+    # Nell'override locale il comando `locale` usa la fixture montata.
+    assert "--parametri" in locale
+    assert "PO_Parametri_Mercato_Libero_E_20261014.csv" in locale
 
 
 def test_esempio_env_senza_credenziali() -> None:
     testo = ENV_ESEMPIO.read_text(encoding="utf-8")
 
-    assert "OFFERTE_PARAMETRI_DIR=" in testo
     for vietato in ("TOKEN", "SECRET", "PASSWORD", "API_KEY"):
         assert vietato not in testo
 

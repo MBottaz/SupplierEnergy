@@ -74,6 +74,7 @@ def _file_scaricati(radice: Path) -> list[Path]:
 
 def test_url_ammesso() -> None:
     controllo_url(URL)
+    controllo_url("https://ilportaleofferte.it/opendata.xml")
     with pytest.raises(UrlNonAmmesso):
         controllo_url("http://www.ilportaleofferte.it/opendata.xml")
     with pytest.raises(UrlNonAmmesso):

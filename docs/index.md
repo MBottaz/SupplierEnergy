@@ -19,4 +19,4 @@ Each concept is described in exactly one file — read only what your task needs
 | What has been done (archived cards) | `past/` |
 
 Reference data: `../data/PO_Parametri_Mercato_Libero_E_20261014.csv` is the
-parameter CSV snapshot used by the `etl-*` commands.
+parameter CSV snapshot used by local commands and as manual fallback.

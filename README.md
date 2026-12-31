@@ -32,7 +32,7 @@ return nothing: it only smoke-tests that the ETL and the surface start.
 | `tests/` | Unit and integration tests, including XML security, ETL swap and library contracts. |
 | `deploy/` | Compose overrides, `caddy/`, `datasette/`, `systemd/` units. |
 | `docs/` | Everything about the current state of the project. Start from `docs/index.md`. |
-| `data/` | Parameter CSV snapshot, mounted into the ETL and updated manually. |
+| `data/` | Parameter CSV snapshot used by local commands and as manual fallback. |
 | `build/`, `raw/` | Generated database and dated downloads (ignored by Git). |
 
 ## Commands
@@ -42,7 +42,7 @@ return nothing: it only smoke-tests that the ETL and the surface start.
 | `just check` | Lint, format check, type check, tests — the single verification command |
 | `just etl-fixture` | Load the checked-in fixture into `build/offerte.db` |
 | `just etl-reale` | Load an already downloaded full XML from `raw/2026-10-14/` |
-| `just etl-scarica` | Download the current XML and load the DB (network) |
+| `just etl-scarica` | Download the current XML and parameters CSV and load the DB (network) |
 | `just etl-pun` / `just etl-pun-file FILE` | Update the monthly PUN series only |
 | `just datasette-locale` | Serve `build/offerte.db` with Datasette on `127.0.0.1:8001` |
 
@@ -52,9 +52,12 @@ validation leaves the active database unchanged with a non-zero exit code:
 ```bash
 uv run python -m etl locale --db build/offerte.db --raw path/to/offerte.xml \
   --parametri path/to/PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv --snapshot YYYY-MM-DD
-uv run python -m etl scarica --db build/offerte.db --raw-dir raw --parametri path/to/parametri.csv
+uv run python -m etl scarica --db build/offerte.db --raw-dir raw
 uv run python -m etl pun --db build/offerte.db --raw-dir raw
 ```
+
+`scarica` downloads the dated parameters CSV alongside the XML; `--parametri`
+(or `OFFERTE_PARAMETRI`) uses a local CSV instead as a manual fallback.
 
 ## Docker
 

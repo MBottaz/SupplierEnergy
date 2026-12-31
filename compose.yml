@@ -33,12 +33,9 @@ services:
     environment:
       OFFERTE_DB: /var/lib/offerte/db/offerte.db
       OFFERTE_RAW_DIR: /var/lib/offerte/raw
-      # Il nome del file porta la data di riferimento: va conservato.
-      OFFERTE_PARAMETRI: /var/lib/offerte/parametri/${OFFERTE_PARAMETRI_NOME:-PO_Parametri_Mercato_Libero_E_20261014.csv}
     volumes:
       - offerte-db:/var/lib/offerte/db
       - offerte-raw:/var/lib/offerte/raw
-      - ${OFFERTE_PARAMETRI_DIR:-./data}:/var/lib/offerte/parametri:ro
     command: ["-m", "etl", "scarica"]
 
   # Superficie di sola consultazione delle offerte (docs/architecture/web.md):

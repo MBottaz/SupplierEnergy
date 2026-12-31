@@ -17,6 +17,7 @@ import re
 import sqlite3
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 #: `PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv`
@@ -53,7 +54,12 @@ def riferimento_da_nome(percorso: str | Path) -> str:
             f"PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv, ricevuto {nome!r}"
         )
     grezzo = trovato.group(1)
-    return f"{grezzo[0:4]}-{grezzo[4:6]}-{grezzo[6:8]}"
+    iso = f"{grezzo[0:4]}-{grezzo[4:6]}-{grezzo[6:8]}"
+    try:
+        date.fromisoformat(iso)
+    except ValueError:
+        raise ValueError(f"data di riferimento non valida nel nome del file: {nome!r}") from None
+    return iso
 
 
 def leggi_parametri(percorso: str | Path) -> list[RigaParametro]:

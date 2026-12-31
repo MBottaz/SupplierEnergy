@@ -12,9 +12,11 @@ and columns: `database.md`. Image, Compose service, timer and lock: see
    conditional download (ETag / If-Modified-Since); matching SHA-256 means no
    rebuild.
 2. **Parameters CSV**: `PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv`, columns
-   `nome_parametro,valore,descrizione`, ~100 rows. The date in the filename is
-   the reference date: stored with the values. The snapshot in `data/` is
-   mounted into the ETL and updated manually (TD1).
+   `nome_parametro,valore,descrizione`, ~100 rows. `python -m etl scarica`
+   downloads it from the dated open-data path `.../parametriML/AAAA_MM/` at the
+   same time as the XML. The date in the filename is the reference date:
+   stored with the values. `--parametri` (or `OFFERTE_PARAMETRI`) overrides it
+   with a local file as manual fallback.
 3. **PUN**: the monthly series from the "Prezzi storici" CSV of the Portale
    Offerte Open Data page (column `PUN (€/kWh)`, one value per month), loaded
    by `python -m etl pun` as series `PUN_MENSILE`. The URL is not dated and
@@ -69,14 +71,18 @@ From the file `data/PO_Parametri_Mercato_Libero_E_20261014.csv` (100 rows):
   customer categories and BTA bands come from the official documents cited in
   `../open_questions.md` (verified facts).
 - All rows are always loaded as-is.
-- The CSV is a mounted snapshot, updated manually (TD1).
+- `python -m etl scarica` downloads the dated CSV together with the XML; a
+  local file passed with `--parametri` (or `OFFERTE_PARAMETRI`) overrides it.
+- The filename date is validated before loading; a malformed name blocks the
+  swap.
 - Mandatory parameters checked by the ETL (`pcv_a`, `pcv_c`, `iva_a`, `iva_c`,
   `lambda`): if missing, the swap is blocked.
 
 ## Run
 
-1. Download into a temporary folder with timeout, size limit (100 MB),
-   allowlisted hosts only (`www.ilportaleofferte.it`), HTTPS only.
+1. Download the XML and, when not overridden, the dated parameters CSV into a
+   temporary folder with timeout, size limit (100 MB), allowlisted hosts only
+   (`www.ilportaleofferte.it`, `ilportaleofferte.it`), HTTPS only.
 2. Raw files are saved temporarily under `raw/AAAA-MM-GG/`. After a successful
    swap they may be removed; on error they remain until diagnosis.
 3. New DB → materialize `offerte_attive` and `stato` → `PRAGMA integrity_check`

@@ -37,11 +37,9 @@ etl-reale:
         --parametri data/PO_Parametri_Mercato_Libero_E_20261014.csv \
         --snapshot 2026-10-14
 
-# Scarica l'XML open data del giorno e carica il DB (usa la rete).
+# Scarica l'XML e il CSV dei parametri del giorno e carica il DB (usa la rete).
 etl-scarica:
-    uv run python -m etl scarica --db build/offerte.db \
-        --raw-dir raw \
-        --parametri data/PO_Parametri_Mercato_Libero_E_20261014.csv
+    uv run python -m etl scarica --db build/offerte.db --raw-dir raw
 
 # Scarica il file "Prezzi storici" e aggiorna il PUN mensile nel DB (usa la rete).
 etl-pun:

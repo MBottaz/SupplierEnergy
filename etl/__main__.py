@@ -3,8 +3,9 @@
 - `python -m etl locale --db DB --raw FILE [--parametri CSV] [--snapshot AAAA-MM-GG]`
   ricarica il DB a partire da un raw già scaricato (rilancio, prove, ripristino).
 - `python -m etl scarica --db DB [--url URL] [--raw-dir raw] [--parametri CSV]`
-  scarica l'XML open data (condizionale: 304 o SHA-256 invariato = niente da
-  fare) e poi esegue l'ETL.
+  scarica l'XML open data e il CSV dei parametri datato (se `--parametri` non
+  è indicato), poi esegue l'ETL; l'XML è condizionale (304 o SHA-256 invariato
+  = niente da fare).
 - `python -m etl pun --db DB [--file CSV | --url URL] [--raw-dir raw]`
   aggiorna il PUN mensile (serie `PUN_MENSILE`) dal CSV "Prezzi storici" del
   Portale Offerte, senza ricostruire le offerte: parte da una copia del DB in
@@ -48,6 +49,12 @@ URL_OFFERTE = (
     "{mese}/PO_Offerte_E_MLIBERO_{giorno}.xml"
 )
 
+#: CSV dei parametri dello stesso giorno (stessa data di riferimento).
+URL_PARAMETRI = (
+    "https://ilportaleofferte.it/portaleOfferte/resources/opendata/csv/parametriML/"
+    "{mese}/PO_Parametri_Mercato_Libero_E_{giorno}.csv"
+)
+
 #: Errori strutturati: codice stabile e messaggio senza dettagli interni.
 ERRORI = {
     "file_non_leggibile": "Il file raw indicato non è leggibile.",
@@ -55,6 +62,7 @@ ERRORI = {
     "db_non_apribile": "Il database indicato non è apribile in scrittura.",
     "errore_interno": "Errore interno durante il caricamento.",
     "parametri_mancanti": "Mancano parametri obbligatori nel CSV indicato.",
+    "parametri_non_validi": "Il CSV dei parametri non è valido o non ha una data di riferimento.",
     "nessuna_offerta": "Il file raw non contiene offerte utilizzabili.",
     "troppe_poche_offerte": "Offerte troppo poche rispetto al database in uso: swap bloccato.",
     "chiavi_nulle": "Offerte senza chiave: swap bloccato.",
@@ -74,6 +82,11 @@ EXIT_LOCK = 3
 def url_offerte(giorno: str) -> str:
     """URL open data dell'XML offerte per il giorno ISO indicato."""
     return URL_OFFERTE.format(mese=giorno[:7].replace("-", "_"), giorno=giorno.replace("-", ""))
+
+
+def url_parametri(giorno: str) -> str:
+    """URL open data del CSV dei parametri per il giorno ISO indicato."""
+    return URL_PARAMETRI.format(mese=giorno[:7].replace("-", "_"), giorno=giorno.replace("-", ""))
 
 
 def main(
@@ -215,12 +228,30 @@ def _scarica(
         return 0
 
     assert scaricato.percorso is not None
+    percorso_parametri = opzioni.parametri
+    if percorso_parametri is None:
+        try:
+            parametri_scaricati = scarica(
+                url_parametri(snapshot),
+                cartella_raw=opzioni.raw_dir,
+                giorno=snapshot,
+                apri=apri,
+            )
+        except UrlNonAmmesso:
+            return _errore("url_non_ammesso")
+        except DownloadTroppoGrande:
+            return _errore("download_troppo_grande")
+        except DownloadFallito:
+            return _errore("download_fallito")
+        assert parametri_scaricati.percorso is not None
+        percorso_parametri = parametri_scaricati.percorso
+
     try:
         esito = esegui(
             scaricato.percorso,
             db=opzioni.db,
             snapshot_date=snapshot,
-            parametri=opzioni.parametri,
+            parametri=percorso_parametri,
             sorgente=url,
             sha256=scaricato.sha256,
         )

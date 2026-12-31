@@ -38,6 +38,8 @@ def test_riferimento_dalla_data_nel_nome() -> None:
 def test_nome_non_riconosciuto() -> None:
     with pytest.raises(ValueError, match="riferimento"):
         riferimento_da_nome("parametri.csv")
+    with pytest.raises(ValueError, match="riferimento"):
+        riferimento_da_nome("PO_Parametri_Mercato_Libero_E_20261340.csv")
 
 
 def test_lettura_fixture() -> None:

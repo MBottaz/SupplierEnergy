@@ -36,9 +36,6 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
 
 ## Technical debt
 
-- **TD1. Parameters CSV is a manual snapshot.** `data/PO_Parametri_..._AAAAMMGG.csv`
-  is mounted into the ETL and replaced by hand. Automatic download:
-  `todo/parametri-download.md`.
 - **TD2. Datasette serves the old snapshot until restarted.** Datasette has no
   swap detection and `--immutable` is not used. The daily `offerte-etl.service`
   restarts it after a successful swap; a manual `docker compose --profile etl

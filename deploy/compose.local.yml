@@ -22,6 +22,8 @@ services:
       - "locale"
       - "--raw"
       - "/var/lib/offerte/offerta.xml"
+      - "--parametri"
+      - "/var/lib/offerte/parametri/PO_Parametri_Mercato_Libero_E_20261014.csv"
       - "--snapshot"
       - "2026-10-14"
 

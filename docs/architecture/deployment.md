@@ -13,7 +13,7 @@ The runtime defaults are suitable for the deployment volume:
 | --- | --- | --- |
 | `OFFERTE_DB` | `/var/lib/offerte/db/offerte.db` | active SQLite database (with `.new` and `.prev` beside it) |
 | `OFFERTE_RAW_DIR` | `/var/lib/offerte/raw` | dated raw downloads |
-| `OFFERTE_PARAMETRI` | unset | parameter CSV; v1 mounts the current snapshot and updates it manually (automatic download is a production task) |
+| `OFFERTE_PARAMETRI` | unset | optional local parameters CSV override; when unset `scarica` downloads the dated CSV alongside the XML |
 
 An explicit command-line option takes precedence over its environment variable.
 `--db` remains supported by the ETL. The ETL creates and swaps
@@ -77,19 +77,17 @@ the repository root:
 docker build --tag offerte:local .
 ```
 
-The same image runs the ETL batch job (the parameter CSV is mounted from
-`data/`):
+The same image runs the ETL batch job (the parameters CSV is downloaded
+alongside the XML; a local file can override it with `--parametri`):
 
 ```bash
 docker run --rm --user offerte-etl \
   --security-opt no-new-privileges --cap-drop ALL \
   -v offerte-db:/var/lib/offerte/db \
   -v offerte-raw:/var/lib/offerte/raw \
-  -v "$PWD/data:/var/lib/offerte/parametri:ro" \
   offerte:local -m etl scarica \
   --db /var/lib/offerte/db/offerte.db \
-  --raw-dir /var/lib/offerte/raw \
-  --parametri /var/lib/offerte/parametri/PO_Parametri_Mercato_Libero_E_20261014.csv
+  --raw-dir /var/lib/offerte/raw
 ```
 
 The Datasette container must keep its database mount read-only and must not be
@@ -119,12 +117,11 @@ runs as the host UID/GID):
   `offerte-datasette`.
 
 The database volume holds `offerte.db`, its `.new` and `.prev` snapshots, and
-the `etl.lock` file. The parameter CSV is mounted (not baked into the image):
-the snapshot in `data/` (`OFFERTE_PARAMETRI_DIR`, default `./data`;
-`OFFERTE_PARAMETRI_NOME`, default `PO_Parametri_Mercato_Libero_E_20261014.csv`)
-is updated **manually** by replacing the file on the host. Its filename must keep
-the `PO_Parametri_..._AAAAMMGG.csv` form because the date is read from it. A
-stale snapshot is a known limitation (TD1 in `../open_questions.md`).
+the `etl.lock` file. The ETL downloads the dated parameters CSV together with
+the XML into the raw volume. A local file remains possible as a manual override
+(`--parametri` or `OFFERTE_PARAMETRI`) mounted into the container; its filename
+must keep the `PO_Parametri_..._AAAAMMGG.csv` form because the date is read from
+it.
 
 Copy `.env.example` to `.env` to override the parameter CSV location, then build
 the image and run the ETL (the database volume must be produced by the ETL
@@ -438,8 +435,7 @@ stays a controlled error, not a silently empty database.
   `network_mode: host` (real client IPs for the rate limiter), so its admin API
   must not sit on loopback.
 - Production `.env` (not committed, `chmod 600`): `COMPOSE_FILE=compose.yml:deploy/compose.prod.yml`,
-  `OFFERTE_DOMAIN`, `ACME_EMAIL` (Let's Encrypt contact, not a secret), and
-  `OFFERTE_PARAMETRI_NOME`.
+  `OFFERTE_DOMAIN` and `ACME_EMAIL` (Let's Encrypt contact, not a secret).
 - Services on the target host with the production override: `offerte-datasette`
   (8001, the `/offerteEE` surface, no build and only its internal `OFFERTE_DB`
   path) and `caddy` (80/443, the only public ingress). `docker compose up -d`
