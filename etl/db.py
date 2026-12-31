@@ -1,7 +1,8 @@
 """Accesso al database SQLite.
 
-L'ETL scrive; le interfacce (CLI, MCP) apriranno il DB in sola lettura con
-`apri_db_lettura` (fase 4/5). Nessuna funzione qui accetta SQL libero.
+L'ETL scrive; le interfacce (Datasette, CLI di debug) aprono il DB in sola
+lettura con `apri_db_lettura` (fase 4/5). Nessuna funzione qui accetta SQL
+libero.
 """
 
 from __future__ import annotations
@@ -24,7 +25,7 @@ def apri_db(percorso: str | Path) -> sqlite3.Connection:
     conn = sqlite3.connect(percorso)
     conn.row_factory = sqlite3.Row
     # Journal DELETE esplicito: WAL richiederebbe scrittura di -shm/-wal,
-    # incompatibile con il mount :ro di MCP.
+    # incompatibile con il mount :ro di Datasette.
     conn.execute("PRAGMA journal_mode = DELETE")
     conn.execute("PRAGMA foreign_keys = ON")
     applica_schema(conn)

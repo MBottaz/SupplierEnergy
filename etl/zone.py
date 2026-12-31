@@ -1,14 +1,7 @@
-"""Decodifica geografica delle zone delle offerte.
+"""Tabelle statiche ISTAT per la decodifica geografica delle offerte.
 
-I codici `REGIONE`, `PROVINCIA` e `COMUNE` di `offerta/ZoneOfferta/*` sono
-**codici ISTAT** (regione 2 cifre, provincia 3 cifre, comune 6 cifre), come dice
-il tracciato ufficiale delle offerte. Questo modulo tiene le tabelle ufficiali
-per tradurre i nomi in codici (filtri) e i codici in nomi (risultato) per i due
-livelli con un elenco breve e non ambiguo: regioni (20) e province (107). I
-comuni (circa 7.900) non sono tradotti qui: restano codici ISTAT a 6 cifre.
-
-Fonte delle tabelle: ISTAT, "Elenco dei comuni italiani" (denominazioni ufficiali
-di regioni e province), pubblicato su
+Fonte delle tabelle: ISTAT, "Elenco dei comuni italiani" (denominazioni
+ufficiali di regioni e province), pubblicato su
 `https://www.istat.it/storage/codici-unita-amministrative/Elenco-comuni-italiani.csv`,
 consultato il 2026-11-18. Le tabelle sono statiche: si aggiornano solo quando
 ISTAT cambia denominazioni o province.
@@ -16,11 +9,6 @@ ISTAT cambia denominazioni o province.
 
 from __future__ import annotations
 
-import unicodedata
-
-from offerte.errori import InputNonValido
-
-#: Codice ISTAT (2 cifre) -> denominazione ufficiale della regione.
 REGIONI: dict[str, str] = {
     "01": "Piemonte",
     "02": "Valle d'Aosta/Vallée d'Aoste",
@@ -265,71 +253,3 @@ REGIONE_DI_PROVINCIA: dict[str, str] = {
     "110": "16",
     "111": "20",
 }
-
-
-def _normalizza(testo: str) -> str:
-    """Chiave di confronto: minuscole, senza accenti, apostrofi uniformati."""
-    testo = testo.replace("\u2019", "'").replace("\u2018", "'")
-    scomposto = unicodedata.normalize("NFKD", testo)
-    senza_accenti = "".join(c for c in scomposto if not unicodedata.combining(c))
-    return " ".join(senza_accenti.casefold().split())
-
-
-_REGIONI_PER_NOME = {_normalizza(nome): codice for codice, nome in REGIONI.items()}
-_PROVINCE_PER_NOME = {_normalizza(nome): codice for codice, nome in PROVINCE.items()}
-
-
-def _risolvi(
-    valore: str,
-    per_nome: dict[str, str],
-    per_codice: dict[str, str],
-    larghezza: int,
-    etichetta: str,
-) -> str:
-    nome = _normalizza(valore)
-    if nome in per_nome:
-        return per_nome[nome]
-    if valore.isdigit():
-        codice = valore.zfill(larghezza)
-        if codice in per_codice:
-            return codice
-    raise InputNonValido(
-        f"{etichetta} deve essere una denominazione ufficiale "
-        f"({', '.join(per_codice.values())}) oppure il codice ISTAT "
-        f"a {larghezza} cifre"
-    )
-
-
-def codice_regione(valore: str) -> str:
-    """Codice ISTAT a 2 cifre da una denominazione ufficiale o da un codice."""
-    return _risolvi(valore, _REGIONI_PER_NOME, REGIONI, 2, "regione")
-
-
-def codice_provincia(valore: str) -> str:
-    """Codice ISTAT a 3 cifre da una denominazione ufficiale o da un codice."""
-    return _risolvi(valore, _PROVINCE_PER_NOME, PROVINCE, 3, "provincia")
-
-
-def nome_regione(codice: str) -> str | None:
-    """Denominazione ufficiale di una regione, `None` se il codice è ignoto."""
-    return REGIONI.get(codice)
-
-
-def nome_provincia(codice: str) -> str | None:
-    """Denominazione ufficiale di una provincia, `None` se il codice è ignoto."""
-    return PROVINCE.get(codice)
-
-
-def regione_di_provincia(codice: str) -> str | None:
-    """Codice ISTAT della regione che contiene la provincia, `None` se ignota."""
-    return REGIONE_DI_PROVINCIA.get(codice)
-
-
-def elenco_regioni() -> str:
-    """Nomi ufficiali delle regioni, per descrizioni ed errori."""
-    return ", ".join(REGIONI.values())
-
-
-def elenco_province() -> str:
-    """Nomi ufficiali delle province, per descrizioni ed errori."""
-    return ", ".join(PROVINCE.values())

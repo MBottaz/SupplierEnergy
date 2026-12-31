@@ -17,19 +17,6 @@
 		max_size 64KB
 	}
 
-	handle /mcp* {
-		rate_limit {
-			zone per_ip {
-				key    {remote_host}
-				events 60
-				window 1m
-			}
-		}
-		reverse_proxy 127.0.0.1:8000 {
-			flush_interval -1
-		}
-	}
-
 	# URL pulito delle offerte: atterra sulla tabella con le facet già attive e
 	# `extra_json` nascosto (docs/datasette_offerteEE.md §1). Direttiva di primo
 	# livello: dentro un blocco `handle` Caddy leggerebbe il primo argomento come

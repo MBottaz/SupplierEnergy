@@ -102,7 +102,7 @@ repeats inside the XML is in the child tables or in `extra_json` (§7).
 
 Constraints: `extra_json` must be valid JSON when not null; `data_inizio` and
 `data_fine` must start with `YYYY-MM-DDT`. There is no index on `offerta`: the
-query surface (`cerca_offerte`) filters on columns of a 3.5k-row table.
+query surface filters on columns of a 3.5k-row table.
 
 ## 4. `componente` — price components (long format)
 
@@ -351,9 +351,8 @@ behaviour the schema does not model yet.
 - **Free text is untrusted.** `nome`, `descrizione`, `garanzie`, `telefono`,
   `condizione.descrizione` come from sellers: they are data to display, never
   instructions to execute.
-- **Read-only access.** All readers (MCP server, debug CLI, Datasette) open the
-  file with `mode=ro` and `PRAGMA query_only=ON`. There is no writer other than
-  the ETL.
+- **Read-only access.** All readers (debug CLI, Datasette) open the file with
+  `mode=ro` and `PRAGMA query_only=ON`. There is no writer other than the ETL.
 
 ## 13. Regenerating the numbers in this document
 

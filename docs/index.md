@@ -11,8 +11,7 @@ Each concept is described in exactly one file — read only what your task needs
 | What the system is, component map, public access, security checklist | `architecture/index.md` |
 | SQLite tables, columns, code values, `extra_json`, join recipes | `architecture/database.md` |
 | Data sources, parser, normalization, parameters, ETL run | `architecture/etl.md` |
-| The agent interface and the `cerca_offerte` contract | `architecture/mcp.md` |
-| The human surface: homepage and `/offerteEE` (Datasette) | `architecture/web.md` |
+| The public surface: homepage and `/offerteEE` (Datasette) | `architecture/web.md` |
 | Configuration, Docker image, Compose, systemd timer, runbook | `architecture/deployment.md` |
 | Aggregate facts about the real XML (generated snapshot) | `reference/xml-validation-2026-10-14.md` |
 | Unresolved codes, formulas, terms of use (`Q…`), accepted debt (`TD…`) | `open_questions.md` |

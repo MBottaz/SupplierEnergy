@@ -21,32 +21,26 @@ DATASETTE = RADICE / "deploy" / "datasette"
 CADDYFILE = RADICE / "deploy" / "caddy" / "Caddyfile"
 
 
-def test_mcp_pubblica_la_porta_solo_sul_loopback() -> None:
+def test_nessun_servizio_mcp() -> None:
+    for percorso in (COMPOSE, COMPOSE_LOCALE, COMPOSE_PROD):
+        testo = percorso.read_text(encoding="utf-8")
+        assert "offerte-mcp:" not in testo
+        assert "OFFERTE_MCP_" not in testo
+        assert "offerte.mcp" not in testo
+
+
+def test_etl_sotto_profilo_e_non_avvia_il_servizio() -> None:
     testo = COMPOSE.read_text(encoding="utf-8")
 
-    assert "127.0.0.1:${OFFERTE_MCP_PORT:-8000}:8000" in testo
-    assert "0.0.0.0:8000:8000" not in testo
-    # Il bind non-loopback del container è esplicito, mai implicito.
-    assert "OFFERTE_MCP_HOST: 0.0.0.0" in testo
-    assert "OFFERTE_MCP_CONSENTI_NON_LOOPBACK" in testo
-
-
-def test_mcp_usa_http_e_non_avvia_etl() -> None:
-    testo = COMPOSE.read_text(encoding="utf-8")
-
-    assert 'command: ["-m", "offerte.mcp", "--trasporto", "http"]' in testo
     # Il job ETL è sotto profilo: `docker compose up` da solo non lo esegue.
     assert 'profiles: ["etl"]' in testo
     assert 'restart: "no"' in testo
 
 
-def test_utenti_e_permessi_separano_mcp_e_etl() -> None:
+def test_utente_e_permessi_etl() -> None:
     testo = COMPOSE.read_text(encoding="utf-8")
 
-    assert "user: offerte-mcp" in testo
     assert "user: offerte-etl" in testo
-    # MCP monta il database in sola lettura; non riceve i raw.
-    assert "offerte-db:/var/lib/offerte/db:ro" in testo
     assert "offerte-raw" in testo
     assert "read_only: true" in testo
     assert "no-new-privileges:true" in testo
@@ -64,42 +58,47 @@ def test_etl_usa_il_nome_del_csv_parametri_con_la_data() -> None:
 def test_esempio_env_senza_credenziali() -> None:
     testo = ENV_ESEMPIO.read_text(encoding="utf-8")
 
-    assert "OFFERTE_MCP_PORT=" in testo
     assert "OFFERTE_PARAMETRI_DIR=" in testo
     for vietato in ("TOKEN", "SECRET", "PASSWORD", "API_KEY"):
         assert vietato not in testo
+
+
+def test_esempio_env_senza_variabili_mcp() -> None:
+    testo = ENV_ESEMPIO.read_text(encoding="utf-8")
+
+    assert "OFFERTE_MCP_" not in testo
 
 
 def test_override_prod_con_caddy_e_limiti() -> None:
     testo = COMPOSE_PROD.read_text(encoding="utf-8")
 
     assert "caddy:" in testo
-    assert "OFFERTE_MCP_ALLOWED_HOSTS" in testo
     assert "mem_limit" in testo
     assert "network_mode: host" in testo
     assert "no-new-privileges:true" in testo
-    # Nessuna porta pubblica: Caddy è l'unico ingress, quindi ogni mappatura
-    # esce solo sul loopback (MCP e Datasette).
-    mappature = [
-        riga.strip()
-        for riga in testo.splitlines()
-        if riga.strip().startswith("- ") and ":80" in riga
-    ]
-    assert mappature == ['- "127.0.0.1:8001:8001"']
+    # Datasette sta nel compose base, non viene ridefinita in produzione.
+    assert "\n  offerte-datasette:" not in testo
+    # Nessuna porta pubblica pubblicata dall'override: Caddy è l'unico ingress.
+    assert "ports:" not in testo
     assert "0.0.0.0:" not in testo
 
 
-def test_datasette_fissata_e_in_sola_lettura() -> None:
-    testo = COMPOSE_PROD.read_text(encoding="utf-8")
+def test_datasette_fissata_e_in_sola_lettura_nel_compose_base() -> None:
+    testo = COMPOSE.read_text(encoding="utf-8")
 
     # Immagine terza fissata per versione e digest, mai `latest`.
+    assert "offerte-datasette:" in testo
     assert "datasetteproject/datasette:0.65.7@sha256:" in testo
     assert ":latest" not in testo
-    # Stesso volume di MCP, montato in sola lettura, impostazioni dal repo.
+    # Stesso volume del DB, montato in sola lettura, impostazioni dal repo.
     assert "offerte-db:/var/lib/offerte/db:ro" in testo
     assert "./deploy/datasette:/config:ro" in testo
     assert "read_only: true" in testo
     assert "cap_drop: [ALL]" in testo
+    # Porta pubblicata solo sul loopback dell'host.
+    assert '"127.0.0.1:8001:8001"' in testo
+    assert "0.0.0.0:" not in testo
+    assert "healthcheck:" in testo
 
 
 def test_datasette_nega_sql_libera_e_tabelle_operative() -> None:
@@ -129,7 +128,7 @@ def test_caddy_instrada_offerte_con_prefisso_rimosso() -> None:
     assert 'redir /offerteEE "/offerteEE/offerte/offerta?' in testo
     assert "_nocol=extra_json" in testo
     assert "reverse_proxy 127.0.0.1:8001" in testo
-    assert "handle /mcp*" in testo
+    assert "/mcp" not in testo
 
 
 def test_override_locale_esiste_e_non_pubblica() -> None:
@@ -137,6 +136,10 @@ def test_override_locale_esiste_e_non_pubblica() -> None:
 
     assert "compose.local.yml" in testo
     assert "ports:" not in testo
+    # Override sottile: monta build/ in Datasette senza ridefinirne immagine.
+    assert "offerte-datasette:" in testo
+    assert "datasetteproject/datasette" not in testo
+    assert "./build:/var/lib/offerte/db:ro,z" in testo
 
 
 def test_docker_compose_config_valido() -> None:
@@ -152,6 +155,31 @@ def test_docker_compose_config_valido() -> None:
     )
 
     assert esito.returncode == 0, esito.stderr
-    assert "offerte-mcp" in esito.stdout
+    assert "offerte-mcp" not in esito.stdout
     assert "offerte-etl" in esito.stdout
-    assert "host_ip: 127.0.0.1" in esito.stdout
+    assert "offerte-datasette" in esito.stdout
+
+
+def test_docker_compose_config_locale_valido() -> None:
+    if shutil.which("docker") is None:
+        pytest.skip("Docker non disponibile")
+
+    esito = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "-f",
+            str(COMPOSE),
+            "-f",
+            str(COMPOSE_LOCALE),
+            "config",
+        ],
+        cwd=str(RADICE),
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    assert esito.returncode == 0, esito.stderr
+    assert "offerte-datasette" in esito.stdout
+    assert "offerte-etl" in esito.stdout

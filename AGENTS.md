@@ -23,8 +23,7 @@ How it is built today (sources, storage, interfaces, deployment) is in
 | map of all documentation | `docs/index.md` |
 | data model | `docs/architecture/database.md` |
 | data pipeline | `docs/architecture/etl.md` |
-| agent interface | `docs/architecture/mcp.md` |
-| web surface | `docs/architecture/web.md` |
+| public surface (Datasette, homepage, agents) | `docs/architecture/web.md` |
 | deploy / config | `docs/architecture/deployment.md` |
 | unknowns and debts | `docs/open_questions.md` |
 | commands and current state | `README.md` |

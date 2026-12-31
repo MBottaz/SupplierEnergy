@@ -16,11 +16,14 @@ def test_dockerfile_usa_lockfile_e_runtime_minimale() -> None:
     assert "uv sync --locked --no-dev --no-install-project" in contenuto
     assert "COPY pyproject.toml uv.lock" in contenuto
     assert "COPY etl" in contenuto
-    assert "COPY offerte" in contenuto
+    assert "COPY offerte" not in contenuto
     assert "COPY ." not in contenuto
-    assert "USER offerte-mcp" in contenuto
+    assert "USER offerte-etl" in contenuto
     assert 'ENTRYPOINT ["python"]' in contenuto
-    assert 'CMD ["-m", "offerte.mcp"]' in contenuto
+    assert 'CMD ["-m", "etl", "scarica"]' in contenuto
+    assert "offerte-mcp" not in contenuto
+    assert "MCP_UID" not in contenuto
+    assert "offerte.mcp" not in contenuto
 
 
 def test_dockerignore_esclude_sorgenti_locali_e_tool_di_sviluppo() -> None:

@@ -4,7 +4,7 @@ Impedisce che due esecuzioni ETL (offerte o PUN) leggano e sostituiscano lo
 stesso database insieme. Il lock è un file nella directory del database e usa
 `flock`: viene rilasciato anche se il processo termina per errore o segnale.
 
-Nessun caso d'uso dal server MCP: il lock serve solo a chi scrive.
+Nessun caso d'uso dalle interfacce di lettura: il lock serve solo a chi scrive.
 """
 
 from __future__ import annotations

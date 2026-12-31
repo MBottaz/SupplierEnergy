@@ -46,10 +46,9 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
   (`docs/architecture/deployment.md`).
 - **TD3. Deployments and updates are manual** (`git pull`, build, `up -d`):
   deliberate, no auto-deploy polling. See `todo/operations-runbook.md`.
-- **TD4. Monolithic modules.** `offerte/mcp.py` (schema, server factory, host
-  validation, CLI), `etl/__main__.py` (parsing, dispatch, printing) and
-  `etl/esegui.py` (validation/swap helpers) mix concerns: see
-  `todo/refactor-mcp.md`, `todo/refactor-etl-cli.md`, `todo/refactor-etl-esegui.md`.
+- **TD4. Monolithic modules.** `etl/__main__.py`
+  (parsing, dispatch, printing) and `etl/esegui.py` (validation/swap helpers) mix
+  concerns.
 - **TD5. Expired fixture.** `tests/fixtures/offerta_estratto.xml` expired on
   2026-10-10, so the default validity filter returns nothing on the fixture DB;
   it is only a smoke test. Real data is needed for non-empty searches.
@@ -69,7 +68,8 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
   la fonte 'Portale Offerte'.” The ETL downloads only from the Open data section
   (offers XML, parameters CSV, "Prezzi storici" CSV). The citation duty is
   implemented as the `fonte` field of every `cerca_offerte` result and in the
-  tool description: “Portale Offerte (Acquirente Unico), sezione Open data”.
+  homepage and Datasette metadata: “Portale Offerte (Acquirente Unico), sezione
+  Open data”.
   The non-commercial wording governs the rest of the site: re-check before any
   commercial use. The calculation rules below are **outside** the Open data
   section: cite them, do not redistribute the files.
@@ -95,8 +95,8 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
   the data).
 - **Geographic zone codes**: `ZoneOfferta/REGIONE|PROVINCIA|COMUNE` are ISTAT
   codes (2, 3 and 6 digits, leading zeros significant); absent `ZoneOfferta`
-  means whole national territory. Name/code tables in `offerte/zone.py` (source
-  and URL in the module); contract in `architecture/mcp.md`.
+  means whole national territory. Name/code tables in `etl/zone.py` (source
+  and URL in the module).
 - **XML open-data URL**: `.../offerteML/AAAA_MM/PO_Offerte_E_MLIBERO_AAAAMMGG.xml`,
   default of `python -m etl scarica`.
 - **Parameters CSV URL**: `.../opendata/csv/parametriML/AAAA_MM/PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv`,

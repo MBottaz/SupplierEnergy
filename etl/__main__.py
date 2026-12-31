@@ -23,6 +23,12 @@ from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from typing import Any
 
+from etl.config import (
+    NOME_DB_DEFAULT,
+    percorso_db_da_ambiente,
+    percorso_parametri_da_ambiente,
+    percorso_raw_da_ambiente,
+)
 from etl.download import (
     HOST_AMMESSI,
     DownloadFallito,
@@ -35,12 +41,6 @@ from etl.esegui import EsitoEsecuzione, esegui, esegui_pun, ultimo_run
 from etl.lock import ETLInCorso, blocco_etl
 from etl.pun import URL_PUN, nome_file_raw
 from etl.tempo import oggi
-from offerte.config import (
-    NOME_DB_DEFAULT,
-    percorso_db_da_ambiente,
-    percorso_parametri_da_ambiente,
-    percorso_raw_da_ambiente,
-)
 
 #: URL open data indicato dall'utente (Portale Offerte, mercato libero elettrico).
 URL_OFFERTE = (

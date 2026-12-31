@@ -1,24 +1,18 @@
-# Override per lo sviluppo locale, senza volumi nominati e senza rete.
+# Override per lo sviluppo locale, con bind mount al posto dei volumi nominati.
 #
 #   just etl-fixture
-#   docker compose -f compose.yml -f deploy/compose.local.yml up --build offerte-mcp
+#   docker compose -f compose.yml -f deploy/compose.local.yml up -d offerte-datasette
 #   docker compose -f compose.yml -f deploy/compose.local.yml run --rm offerte-etl
 #
-# MCP legge la fixture in `build/`; il job ETL ricarica la fixture XML/CSV del
-# repository, quindi non scarica nulla.
+# Il job ETL ricarica la fixture XML/CSV del repository, quindi non scarica
+# nulla; Datasette legge `build/offerte.db` con la stessa configurazione della
+# produzione.
 
 services:
-  offerte-mcp:
-    # La fixture in `build/` è del proprietario host: qui il container gira con
-    # lo stesso UID/GID, altrimenti l'ETL non potrebbe scrivere il lock.
-    user: "${OFFERTE_LOCAL_UID:-1000}:${OFFERTE_LOCAL_GID:-1000}"
-    volumes:
-      # `:z` rilabella il bind mount per SELinux (inerte dove non è attivo).
-      - ./build:/var/lib/offerte/db:ro,z
-
   offerte-etl:
     user: "${OFFERTE_LOCAL_UID:-1000}:${OFFERTE_LOCAL_GID:-1000}"
     volumes:
+      # `:z` rilabella il bind mount per SELinux (inerte dove non è attivo).
       - ./build:/var/lib/offerte/db:z
       - ./tests/fixtures/offerta_estratto.xml:/var/lib/offerte/offerta.xml:ro,z
       - ./tests/fixtures/PO_Parametri_Mercato_Libero_E_20261014.csv:/var/lib/offerte/parametri/PO_Parametri_Mercato_Libero_E_20261014.csv:ro,z
@@ -30,3 +24,11 @@ services:
       - "/var/lib/offerte/offerta.xml"
       - "--snapshot"
       - "2026-10-14"
+
+  offerte-datasette:
+    # Stesso UID/GID dell'host per leggere `build/offerte.db`, creato dal
+    # comando `just etl-fixture` locale.
+    user: "${OFFERTE_LOCAL_UID:-1000}:${OFFERTE_LOCAL_GID:-1000}"
+    volumes:
+      - ./build:/var/lib/offerte/db:ro,z
+      - ./deploy/datasette:/config:ro,z

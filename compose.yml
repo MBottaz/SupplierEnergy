@@ -1,12 +1,12 @@
-# Deployment Compose: due servizi applicativi dalla stessa immagine.
+# Deployment Compose: ETL batch e superficie Datasette in sola lettura.
 #
-# - `offerte-mcp` resta attivo, in sola lettura, e pubblica la porta MCP solo
-#   sul loopback dell'host.
 # - `offerte-etl` è batch (profilo `etl`): parte, aggiorna il database con swap
 #   atomico, termina. Non viene avviato da `docker compose up`.
+# - `offerte-datasette` serve `offerte.db` in sola lettura su /offerteEE
+#   (127.0.0.1:8001), con la stessa configurazione in locale e in produzione.
 #
-# Il volume del database deve contenere un DB caricato dall'ETL prima che MCP
-# sia pronto; per la fixture locale vedi `deploy/compose.local.yml` e il README.
+# La fixture locale e i bind mount sono in `deploy/compose.local.yml`; l'ingresso
+# pubblico Caddy e i limiti di produzione sono in `deploy/compose.prod.yml`.
 # Questa fase non abilita autenticazione, Cloudflare Tunnel né porte pubbliche.
 
 name: offerte
@@ -25,29 +25,6 @@ x-offerte: &offerte
     - no-new-privileges:true
 
 services:
-  offerte-mcp:
-    <<: *offerte
-    user: offerte-mcp
-    restart: unless-stopped
-    command: ["-m", "offerte.mcp", "--trasporto", "http"]
-    environment:
-      OFFERTE_DB: /var/lib/offerte/db/offerte.db
-      # Il container ascolta su 0.0.0.0; la porta è pubblicata solo su
-      # 127.0.0.1 dall'host. L'apertura non-loopback è esplicita.
-      OFFERTE_MCP_HOST: 0.0.0.0
-      OFFERTE_MCP_PORT: "8000"
-      OFFERTE_MCP_CONSENTI_NON_LOOPBACK: "1"
-    ports:
-      - "127.0.0.1:${OFFERTE_MCP_PORT:-8000}:8000"
-    volumes:
-      - offerte-db:/var/lib/offerte/db:ro
-    healthcheck:
-      test: ["CMD", "python", "-m", "offerte.mcp", "--verifica"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-      start_period: 10s
-
   offerte-etl:
     <<: *offerte
     profiles: ["etl"]
@@ -63,6 +40,41 @@ services:
       - offerte-raw:/var/lib/offerte/raw
       - ${OFFERTE_PARAMETRI_DIR:-./data}:/var/lib/offerte/parametri:ro
     command: ["-m", "etl", "scarica"]
+
+  # Superficie di sola consultazione delle offerte (docs/architecture/web.md):
+  # stessa `offerte.db` montata in sola lettura, immagine terza fissata per
+  # versione e digest, nessuna SQL libera. Pubblicata solo sul loopback: passa
+  # da Caddy su /offerteEE in produzione.
+  offerte-datasette:
+    image: datasetteproject/datasette:0.65.7@sha256:6df4504c1fc76f8439a2deb906f2587c3290b6881bef4a8870b79afd2bf50709
+    init: true
+    restart: unless-stopped
+    # UID 1002 e GID del gruppo `offerte-db` (1000) del volume: legge il DB
+    # 0640 senza essere root. L'immagine terza non ha questi utenti: UID/GID
+    # numerici, come da docs/architecture/deployment.md.
+    user: "1002:1000"
+    entrypoint: ["/config/serve.sh"]
+    environment:
+      OFFERTE_DB: /var/lib/offerte/db/offerte.db
+    ports:
+      - "127.0.0.1:8001:8001"
+    volumes:
+      - offerte-db:/var/lib/offerte/db:ro
+      - ./deploy/datasette:/config:ro
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,noexec,nosuid
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 1.0
+    pids_limit: 128
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/offerte/offerta.json?_size=1').read()"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
 volumes:
   offerte-db:
