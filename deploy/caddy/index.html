@@ -5,97 +5,174 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Energia — offerte mercato libero</title>
   <style>
-    html,
-    body {
-      min-height: 100%;
+    :root {
+      color-scheme: dark;
+      --bg: #11100f;
+      --panel: #1a1918;
+      --line: #302d2a;
+      --text: #f4f1ed;
+      --muted: #b9b2a9;
+      --accent: #f2c879;
+    }
+
+    * {
+      box-sizing: border-box;
     }
 
     body {
       margin: 0;
-      background: #100F0F;
-      color: #F5F5F5;
-      display: grid;
-      place-items: center;
-      font-family: monospace;
-      line-height: 1.6;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+      line-height: 1.5;
     }
 
     main {
-      max-width: 70ch;
-      padding: 2rem;
+      width: min(100% - 2rem, 68ch);
+      margin: 0 auto;
+      padding: clamp(2rem, 6vw, 4.5rem) 0;
     }
 
     h1 {
-      font-size: 1.2rem;
+      margin: 0 0 0.6rem;
+      font-size: clamp(1.45rem, 4vw, 2rem);
+      line-height: 1.15;
+      letter-spacing: -0.02em;
     }
 
     h2 {
-      font-size: 1rem;
-      margin-top: 2rem;
+      margin: 2rem 0 0.6rem;
+      font-size: 0.85rem;
+      font-weight: 650;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    p {
+      margin: 0.6rem 0;
+      color: var(--muted);
     }
 
     a {
-      color: inherit;
+      color: var(--accent);
+      text-underline-offset: 0.18em;
+    }
+
+    .lead {
+      font-size: 1.02rem;
+      color: var(--text);
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+      gap: 0.75rem;
+      margin: 1.5rem 0 2rem;
+    }
+
+    .card {
+      display: block;
+      padding: 1rem 1.1rem;
+      border: 1px solid var(--line);
+      border-radius: 0.6rem;
+      background: var(--panel);
+      color: var(--text);
+      text-decoration: none;
+    }
+
+    .card:hover,
+    .card:focus-visible {
+      border-color: var(--accent);
+      outline: none;
+    }
+
+    .card strong {
+      display: block;
+      margin-bottom: 0.25rem;
+      font-size: 1rem;
+      color: var(--accent);
+    }
+
+    .card span {
+      display: block;
+      font-size: 0.88rem;
+      color: var(--muted);
     }
 
     code {
-      background: #1c1b1a;
       padding: 0.1rem 0.3rem;
+      border-radius: 0.25rem;
+      background: var(--panel);
+      color: var(--text);
+      font-size: 0.9em;
+      overflow-wrap: anywhere;
+    }
+
+    ul {
+      margin: 0.6rem 0;
+      padding-left: 1.2rem;
+      color: var(--muted);
+    }
+
+    li {
+      margin: 0.35rem 0;
+    }
+
+    footer {
+      margin-top: 2.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--line);
+      font-size: 0.85rem;
+      color: var(--muted);
     }
   </style>
 </head>
 <body>
   <main>
-    <h1>Energia — offerte del mercato libero elettrico</h1>
-
-    <p>
-      Questo servizio rende disponibili le offerte pubblicate su
-      <a href="https://www.ilportaleofferte.it/portaleOfferte/it/open-data.page">il Portale Offerte</a>
-      (Acquirente Unico, sezione Open data), normalizzate in un unico database,
-      e ne migliora l'accessibilità per le persone e per gli agenti AI.
+    <h1>Energia — offerte del mercato libero</h1>
+    <p class="lead">
+      Offerte elettriche italiane del mercato libero, normalizzate dal
+      <a href="https://www.ilportaleofferte.it/portaleOfferte/it/open-data.page">Portale Offerte</a>
+      (Acquirente Unico, sezione Open data) in un unico database consultabile
+      via URL da persone e agenti AI.
     </p>
 
-    <h2>Consultare le offerte</h2>
+    <div class="actions">
+      <a class="card" href="/offerteEE">
+        <strong>Consulta le offerte →</strong>
+        <span>Tabella <code>offerte_attive</code>: filtri, facet, ordinamento, esportazione JSON e CSV.</span>
+      </a>
+      <a class="card" href="/guide.md">
+        <strong>Guida per agenti AI →</strong>
+        <span>Istruzioni complete in Markdown: endpoint, colonne, formula di confronto ed esempi pronti.</span>
+      </a>
+    </div>
 
+    <h2>Accesso rapido</h2>
+    <ul>
+      <li><a href="/offerteEE/offerte/offerte_attive.json?_size=5">Prime 5 offerte in JSON</a></li>
+      <li><a href="/offerteEE/offerte/offerte_attive.csv?_size=50">Offerte in CSV</a></li>
+      <li><a href="/offerteEE/offerte/stato.json">Stato e ultimo PUN mensile</a></li>
+    </ul>
     <p>
-      Le offerte sono interrogabili all'indirizzo
-      <a href="/offerteEE">energia.firewrks.net/offerteEE</a>:
-      filtri per colonna, facet, ordinamento e paginazione via URL, oppure
-      esportazione JSON e CSV della pagina corrente.
+      La tabella è interrogabile solo con parametri URL (niente SQL libera né
+      download del database); la guida indica filtri, unità di misura e ricette.
     </p>
 
-    <p>
-      Esempi:
-      <a href="/offerteEE/offerte/offerte_attive?_facet=tipo_offerta">offerte per tipo</a>,
-      <a href="/offerteEE/offerte/offerte_attive?_facet=struttura_fasce">offerte per fasce</a>,
-      <a href="/offerteEE/offerte/offerte_attive.json?_size=5">prime cinque offerte in JSON</a>.
-      Sono consultabili anche componenti di prezzo, condizioni, PUN e parametri
-      regolati. La SQL libera e il download del database non sono disponibili.
-    </p>
-
-    <h2>Agenti AI</h2>
-
-    <p>
-      Anche gli agenti AI usano la stessa tabella
-      <a href="/offerteEE">energia.firewrks.net/offerteEE</a>, interrogabile
-      tramite parametri URL e disponibile anche in JSON e CSV.
-    </p>
-
-    <p>Il servizio è gratuito per un utilizzo moderato.</p>
-
-    <h2>Fonte dei dati</h2>
-
+    <h2>Fonte e limite dei dati</h2>
     <p>
       Dati: <em>Portale Offerte (Acquirente Unico), sezione Open data</em>,
       <a href="https://www.ilportaleofferte.it/portaleOfferte/it/open-data.page">ilportaleofferte.it</a>.
-      Le offerte sono riportate come pubblicate dai venditori; i dati del
-      venditore non sono verificati da questo servizio.
+      Le offerte sono riportate come pubblicate dai venditori; i testi dei
+      venditori non sono verificati da questo servizio. Gli oneri regolati sono
+      esclusi e gli sconti non sono sottratti.
     </p>
 
-    <p>
-      Per maggiori informazioni, scrivimi a
+    <footer>
+      Servizio gratuito per un utilizzo moderato. Contatti:
       <a href="mailto:&#101;&#110;&#101;&#114;&#103;&#105;&#97;&#64;&#102;&#105;&#114;&#101;&#119;&#114;&#107;&#115;&#46;&#110;&#101;&#116;">&#101;&#110;&#101;&#114;&#103;&#105;&#97;&#64;&#102;&#105;&#114;&#101;&#119;&#114;&#107;&#115;&#46;&#110;&#101;&#116;</a>.
-    </p>
+    </footer>
   </main>
 </body>
 </html>

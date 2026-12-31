@@ -19,6 +19,9 @@ COMPOSE_PROD = RADICE / "deploy" / "compose.prod.yml"
 ENV_ESEMPIO = RADICE / ".env.example"
 DATASETTE = RADICE / "deploy" / "datasette"
 CADDYFILE = RADICE / "deploy" / "caddy" / "Caddyfile"
+CADDY_INDEX = RADICE / "deploy" / "caddy" / "index.html"
+CADDY_GUIDE = RADICE / "deploy" / "caddy" / "guide.md"
+CADDY_DOCKERFILE = RADICE / "deploy" / "caddy" / "Dockerfile"
 
 
 def test_nessun_servizio_mcp() -> None:
@@ -135,6 +138,70 @@ def test_caddy_instrada_offerte_con_prefisso_rimosso() -> None:
         assert facet in testo
     assert "reverse_proxy 127.0.0.1:8001" in testo
     assert "/mcp" not in testo
+
+
+def test_homepage_minimale_con_link_a_offerte_e_guida() -> None:
+    html = CADDY_INDEX.read_text(encoding="utf-8")
+
+    assert 'href="/offerteEE"' in html
+    assert 'href="/guide.md"' in html
+    assert "/mcp" not in html
+    assert "Portale Offerte (Acquirente Unico), sezione Open data" in html
+
+
+def test_caddy_pubblica_la_guida_markdown_e_la_copia_nell_immagine() -> None:
+    caddyfile = CADDYFILE.read_text(encoding="utf-8")
+    dockerfile = CADDY_DOCKERFILE.read_text(encoding="utf-8")
+
+    assert "handle /guide.md" in caddyfile
+    assert "text/markdown" in caddyfile
+    assert "file_server" in caddyfile
+    assert "COPY guide.md /usr/share/caddy/guide.md" in dockerfile
+    assert CADDY_GUIDE.is_file()
+
+
+def test_guida_agenti_documenta_schema_formula_e_attribuzione() -> None:
+    guida = CADDY_GUIDE.read_text(encoding="utf-8")
+
+    assert "/offerteEE/offerte/stato.json" in guida
+    assert "Portale Offerte (Acquirente Unico), sezione Open data" in guida
+    assert "PUN \u00d7 (1 + lambda) \u00d7 coeff_indice + spread" in guida
+    assert "sconto_presente" in guida
+    assert "non sono sottratti" in guida
+    for colonna in (
+        "piva",
+        "cod_offerta",
+        "nome",
+        "url_offerta",
+        "url_sito",
+        "tipo_cliente",
+        "tipo_offerta",
+        "struttura_fasce",
+        "durata_mesi",
+        "indice",
+        "coeff_indice",
+        "prezzo_f1_eur_kwh",
+        "prezzo_f2_eur_kwh",
+        "prezzo_f3_eur_kwh",
+        "prezzo_f23_eur_kwh",
+        "quota_fissa_eur_anno",
+        "quota_potenza_eur_kw",
+        "una_tantum_eur",
+        "modalita_pagamento",
+        "ambito_geografico",
+        "sconto_presente",
+        "tipo_dispacciamento",
+        "domestico_residente",
+        "data_fine",
+        "snapshot_date",
+        "n_offerte_attive",
+        "ultimo_pun_mese",
+        "ultimo_pun_eur_kwh",
+        "lambda_perdite",
+        "fonte",
+    ):
+        assert colonna in guida
+    assert "/mcp" not in guida
 
 
 def test_metadati_datasette_pubblicano_tabelle_decisionali() -> None:

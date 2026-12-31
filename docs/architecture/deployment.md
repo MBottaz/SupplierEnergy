@@ -25,7 +25,8 @@ A single Debian 13 host (Netcup, user `elf`) runs Docker Compose: `offerte-etl`
 is a one-shot batch job, `offerte-datasette` (defined in `compose.yml`) serves
 the read-only table at `/offerteEE`, and Caddy (`deploy/compose.prod.yml`) is
 the only public ingress.
-Caddy serves the instruction homepage at `/` from `deploy/caddy/index.html` and
+Caddy serves the instruction homepage at `/` from `deploy/caddy/index.html`, the
+public Markdown agent guide at `/guide.md` from `deploy/caddy/guide.md`, and
 provides public TLS and per-IP rate limiting on `/offerteEE/*` (read-only
 Datasette browsing, port 8001). Agents have no shell, filesystem, database or
 CLI access: Datasette is the only public query surface. Production ingress is
@@ -113,8 +114,9 @@ runs as the host UID/GID):
   and runs `deploy/datasette/serve.sh`, which holds all settings. It is not part
   of the `offerte:local` image. Local and production use the same service
   definition, image and `serve.sh`/metadata configuration.
-- `caddy` (production override only) terminates public TLS, serves the homepage
-  and the `/offerteEE` surface, and depends on a healthy `offerte-datasette`.
+- `caddy` (production override only) terminates public TLS, serves the homepage,
+  `/guide.md` and the `/offerteEE` surface, and depends on a healthy
+  `offerte-datasette`.
 
 The database volume holds `offerte.db`, its `.new` and `.prev` snapshots, and
 the `etl.lock` file. The parameter CSV is mounted (not baked into the image):
@@ -328,7 +330,7 @@ Update after a new commit (deployments are manual, TD3):
 ```bash
 git pull
 docker compose build                                   # offerte:local image
-docker compose build caddy                             # Caddyfile and homepage changed
+docker compose build caddy                             # Caddyfile, homepage and guide changed
 docker compose up -d offerte-datasette caddy           # recreate on the new image/config
 docker compose --profile etl run --rm offerte-etl      # refresh offers/PUN (one-shot, locked)
 docker compose restart offerte-datasette               # serve the new snapshot on /offerteEE

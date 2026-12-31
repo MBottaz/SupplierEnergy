@@ -37,6 +37,12 @@
 		reverse_proxy 127.0.0.1:8001
 	}
 
+	# Guida Markdown pubblica per gli agenti AI (docs/architecture/web.md §1).
+	handle /guide.md {
+		header Content-Type "text/markdown; charset=utf-8"
+		file_server
+	}
+
 	handle / {
 		file_server
 	}

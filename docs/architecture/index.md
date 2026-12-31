@@ -55,9 +55,9 @@ The public service implements no authentication, API key, OAuth, session or
 credential handling.
 
 Caddy is the only ingress: it terminates public TLS on `energia.firewrks.net`,
-serves the instruction homepage from `deploy/caddy/index.html`, applies per-IP
-rate limiting on `/offerteEE/*`, proxies that path to loopback (`8001`,
-Datasette) and returns 404 for every other path.
+serves the Italian homepage and the Markdown agent guide (`/guide.md`) from
+`deploy/caddy/`, applies per-IP rate limiting on `/offerteEE/*`, proxies that
+path to loopback (`8001`, Datasette) and returns 404 for every other path.
 
 ## 5. Security checklist
 

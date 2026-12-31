@@ -14,7 +14,8 @@ The homepage is the index; `/offerteEE` is the table to query.
 
 | URL | What it is |
 |---|---|
-| `https://energia.firewrks.net/` | Instruction index, served by Caddy from `deploy/caddy/index.html`: what the service is, how to query the offers (link to `/offerteEE`) for people and agents, the Portale Offerte source citation and the contact. |
+| `https://energia.firewrks.net/` | Minimal Italian homepage served by Caddy from `deploy/caddy/index.html`: what the service is, direct links to `/offerteEE` and `/guide.md`, the source citation and the contact. |
+| `https://energia.firewrks.net/guide.md` | Public Markdown guide for AI agents served by Caddy from `deploy/caddy/guide.md` (`text/markdown; charset=utf-8`): Datasette base URL and formats, `offerte_attive`/`stato` columns and units, decoded filter values, variable-vs-fixed comparison formula, ready URL examples, attribution and caveats. |
 | `https://energia.firewrks.net/offerteEE` | Caddy `302` to `/offerteEE/offerte/offerte_attive?_facet=tipo_cliente&_facet=tipo_offerta&_facet=struttura_fasce&_facet=ambito_geografico`. This is the clean URL to share: the flat decision table with the useful facets already on. |
 | `https://energia.firewrks.net/offerteEE/offerte/offerte_attive?...` | The table itself, queryable via URL: `?_facet=tipo_offerta`, `?tipo_offerta__exact=Fisso` column filters, sorting, pagination, `.../offerte_attive.json`, `.../offerte_attive.csv`. |
 | `https://energia.firewrks.net/offerteEE/offerte/stato.json` | One-row freshness and reference object: snapshot date, active-offer count, latest monthly PUN and `lambda_perdite`. |
@@ -71,8 +72,8 @@ The same `offerte.db` built by the ETL; restrictions live in
 - **No `extra_json` clutter:** `offerte_attive` is a flat table with one column
   per decision field, so `.json` and `.csv` exports carry no raw `extra_json`
   column; raw XML paths stay in the hidden `offerta`/`componente` tables.
-- Source cited in the metadata and on the homepage: *Portale Offerte (Acquirente
-  Unico), sezione Open data*.
+- Source cited in the metadata, on the homepage and in `/guide.md`: *Portale
+  Offerte (Acquirente Unico), sezione Open data*.
 
 Canned queries and FTS text search are deliberately out: table filters cover the
 need.
@@ -110,6 +111,15 @@ redir /offerteEE "/offerteEE/offerte/offerte_attive?_facet=tipo_cliente&_facet=t
 handle_path /offerteEE/* {
 	rate_limit { zone datasette_per_ip { key {remote_host} events 60 window 1m } }
 	reverse_proxy 127.0.0.1:8001
+}
+
+handle /guide.md {
+	header Content-Type "text/markdown; charset=utf-8"
+	file_server
+}
+
+handle / {
+	file_server
 }
 ```
 
