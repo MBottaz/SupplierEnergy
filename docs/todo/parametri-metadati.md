@@ -17,4 +17,4 @@ lower bound strictly.
 - Every name has unit, category and, for `_b1`…`_b6`, the BTA band; unknown
   names degrade gracefully (no swap block, no guessed unit).
 - The metadata load does not break the parameters load; tests and `just check`
-  pass; `docs/database.md` updated.
+  pass; `docs/architecture/database.md` updated.

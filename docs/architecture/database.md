@@ -2,9 +2,9 @@
 
 Reference for the SQLite artifact (`offerte.db`): what every table is for, what
 every column means and which values it can take, and how the tables relate to
-each other. The schema source of truth is `etl/schema.sql`; the design decisions
-are in `docs/architecture.md` §6; the observed distributions of the real load are
-in `docs/xml_validation.md`.
+each other. The schema source of truth is `etl/schema.sql`; how the tables are
+populated: `etl.md`; the observed distributions of the real load:
+`../reference/xml-validation-2026-10-14.md`.
 
 Counts quoted here come from the snapshot in `build/offerte.db`
 (`snapshot_date = 2026-12-22`, 3,543 offers, 344 sellers). They are examples, not
@@ -373,5 +373,6 @@ sqlite3 build/offerte.db \
 ```
 
 The aggregate validation of the loaded XML (unknown paths, repeats, empty
-fields, duplicates, dates) is kept in `docs/xml_validation.md` and must be
-regenerated when the parser or the schema changes.
+fields, duplicates, dates) is kept in
+`../reference/xml-validation-2026-10-14.md` and must be regenerated when the
+parser or the schema changes.

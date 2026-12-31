@@ -1,9 +1,30 @@
 # Deployment
 
-Operational detail for the Docker image, the Compose services and the target
-VPS. Design and data model: `docs/architecture.md`. Commands and environment
-variables: `README.md`. The folder `deploy/` holds only the configuration files;
-this document explains them.
+Operational detail for configuration, the Docker image, the Compose services and
+the target VPS. System map: `index.md`; ETL internals: `etl.md`; the `/offerteEE`
+and homepage side: `web.md`. The folder `deploy/` holds only the configuration
+files; this document explains them.
+
+## Configuration
+
+The runtime defaults are suitable for the deployment volume:
+
+| Variable | Default | Used for |
+| --- | --- | --- |
+| `OFFERTE_DB` | `/var/lib/offerte/db/offerte.db` | active SQLite database (with `.new` and `.prev` beside it) |
+| `OFFERTE_RAW_DIR` | `/var/lib/offerte/raw` | dated raw downloads |
+| `OFFERTE_PARAMETRI` | unset | parameter CSV; v1 mounts the current snapshot and updates it manually (automatic download is a production task) |
+| `OFFERTE_MCP_HOST` | `127.0.0.1` | MCP HTTP bind address (loopback only in this phase) |
+| `OFFERTE_MCP_PORT` | `8000` | MCP HTTP port; takes precedence over `PORT` |
+| `PORT` | unset | fallback port convention for hosted HTTP platforms |
+| `OFFERTE_MCP_CONSENTI_NON_LOOPBACK` | unset | explicit opt-in to a non-loopback HTTP bind (containers only) |
+| `OFFERTE_MCP_ALLOWED_HOSTS` | unset | comma-separated public hostnames for DNS-rebinding protection (required in production behind Caddy) |
+
+An explicit command-line option takes precedence over its environment variable.
+`--db` remains supported by the MCP server and by the ETL. The ETL creates and
+swaps `offerte.db.new` and `offerte.db.prev` in the same configured database
+directory. Keep that directory on one writable volume for the ETL and a
+read-only mount for MCP; the raw directory is a separate ETL-only mount.
 
 A single Debian 13 host (Netcup, user `elf`) runs Docker Compose: `offerte-mcp`
 is long-running, `offerte-etl` is a one-shot batch job, and Caddy
@@ -32,8 +53,8 @@ mount the raw directory. There is no auth volume: the deployment uses no
 application credentials or sessions.
 
 Paths and the HTTP bind are configurable without code changes; the environment
-variables are listed in `README.md`. A command-line option takes precedence over
-its environment variable. The `offerte-etl` user owns the database and raw
+variables are listed under Configuration above; a command-line option takes
+precedence over its environment variable. The `offerte-etl` user owns the database and raw
 directories; `offerte-mcp` belongs to the shared read group of the database. The
 effective protection of the MCP read-only mount is the responsibility of the
 Docker/systemd configuration, in addition to `mode=ro` and `PRAGMA query_only=ON`
@@ -95,7 +116,7 @@ raw mount.
   `docker compose up` and is not started by MCP.
 - `offerte-datasette` (production override only, `deploy/compose.prod.yml`)
   serves the same database read-only through a pinned third-party image at
-  `/offerteEE` (`docs/datasette_offerteEE.md`). It runs as UID `1002` with GID
+  `/offerteEE` (`web.md`). It runs as UID `1002` with GID
   `1000` (the shared `offerte-db` group) so it reads the `0640` database without
   being root, mounts the database volume read-only, has a read-only root
   filesystem, publishes `127.0.0.1:8001` on host loopback only, and runs
@@ -108,7 +129,7 @@ the snapshot in `data/` (`OFFERTE_PARAMETRI_DIR`, default `./data`;
 `OFFERTE_PARAMETRI_NOME`, default `PO_Parametri_Mercato_Libero_E_20261014.csv`)
 is updated **manually** by replacing the file on the host. Its filename must keep
 the `PO_Parametri_..._AAAAMMGG.csv` form because the date is read from it. A
-stale snapshot is a known limitation (TD1 in `docs/open_questions.md`).
+stale snapshot is a known limitation (TD1 in `../open_questions.md`).
 
 Copy `.env.example` to `.env` to override the port and the parameter CSV
 location, then build and start MCP (the database volume must already contain a
@@ -422,14 +443,12 @@ database.
 - **Caddy is the only public ingress** (`deploy/compose.prod.yml` +
   `deploy/caddy/`): public TLS via Let's Encrypt (HTTP-01, so port 80 must be
   open), the instruction homepage at `/`, per-IP rate limiting on `/mcp` and
-  `/offerteEE/*`, and 404 for every other path. `/offerteEE` redirects to the
-  Datasette offers table, proxied through `handle_path /offerteEE/*` (the prefix
-  must be stripped so Datasette's `base_url` produces single-prefixed links).
-  The MCP and Datasette ports stay published on host loopback only
-  (`127.0.0.1:8000`, `127.0.0.1:8001`); the origin is not directly reachable
-  from the Internet. `admin off` in the Caddyfile matters because Caddy runs
-  with `network_mode: host` (real client IPs for the rate limiter), so its admin
-  API must not sit on loopback.
+  `/offerteEE/*`, 404 for every other path. Routes and the `handle_path`
+  stripping rule: `web.md` §4. The MCP and Datasette ports stay published on
+  host loopback only (`127.0.0.1:8000`, `127.0.0.1:8001`); the origin is not
+  directly reachable from the Internet. `admin off` in the Caddyfile matters
+  because Caddy runs with `network_mode: host` (real client IPs for the rate
+  limiter), so its admin API must not sit on loopback.
 - The MCP server enforces DNS-rebinding protection via `OFFERTE_MCP_ALLOWED_HOSTS`
   (set to the public domain in production; see
   `offerte/mcp.py:impostazioni_sicurezza_trasporto`). Without it the SDK protects
@@ -457,12 +476,8 @@ database.
   returns 200 only when the DB is readable, otherwise 503. It is checked on host
   loopback (or via `docker compose exec`), not through Caddy (which exposes the
   homepage, forwards `/mcp` and serves `/offerteEE`).
-- ETL timer: `deploy/systemd/offerte-etl.{service,timer}` run the ETL once a day
-  at 05:00 Europe/Rome and restart `offerte-datasette` only when the swap
-  succeeded (the next section). Datasette keeps the replaced database file open,
-  so a run that does not restart it leaves `/offerteEE` on the previous snapshot
-  while MCP already answers from the new one (no automatic swap detection;
-  `--immutable` is not used).
+- ETL timer and the Datasette restart rule: see `etl.md` and the systemd
+  section above (TD2).
 
 ## Connect an MCP client
 

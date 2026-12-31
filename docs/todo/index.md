@@ -1,8 +1,8 @@
 # Todo
 
 Features not yet implemented, highest priority first. One card per markdown file
-in this folder; each file appears exactly once. Move the card to `docs/done/`
-when implemented (`docs/AGENTS.md`).
+in this folder; each file appears exactly once. Move the card to `docs/past/`
+when implemented (`../AGENTS.md`).
 
 1. [parametri-download](parametri-download.md) — automatic download of the parameters CSV.
 2. [backup-restore](backup-restore.md) — backup, restore, rollback and clean-machine restore test.

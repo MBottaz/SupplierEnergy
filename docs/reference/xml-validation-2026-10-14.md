@@ -1,7 +1,10 @@
-# Validation of the real XML
+# Validation of the real XML (snapshot 2026-10-14)
 
-Aggregate facts about the real open-data XML loaded by the ETL (no raw data).
-Regenerate this document when the parser or the schema changes.
+Generated snapshot: aggregate facts about the real open-data XML loaded by the
+ETL (no raw data). Do not edit by hand; create a new dated file in this folder
+when the parser or the schema changes, and point `../architecture/etl.md` to it.
+This is evidence, not a rule: the authoritative facts live in `etl.md` and
+`database.md`.
 
 ## How it was produced
 

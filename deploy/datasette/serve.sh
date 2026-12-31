@@ -1,5 +1,5 @@
 #!/bin/sh
-# Avvio di Datasette in sola lettura su `offerte.db` (docs/datasette_offerteEE.md).
+# Avvio di Datasette in sola lettura su `offerte.db` (docs/architecture/web.md).
 # Unica fonte delle impostazioni: usato da Compose e dall'avvio locale.
 # Datasette 0.65 non accetta un file di configurazione, quindi le impostazioni
 # passano da `--setting`; i metadati stanno in `metadata.yaml`.

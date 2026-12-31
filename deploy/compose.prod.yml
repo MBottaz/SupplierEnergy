@@ -1,6 +1,6 @@
 # Override di produzione: limiti di risorse, /tmp limitato e Caddy come
 # unico ingress pubblico. Vale con COMPOSE_FILE=compose.yml:deploy/compose.prod.yml
-# (in .env, non committato). Vedi docs/deployment.md "Target host and Caddy".
+# (in .env, non committato). Vedi docs/architecture/deployment.md "Target host and Caddy".
 services:
   offerte-mcp:
     init: true
@@ -16,7 +16,7 @@ services:
     mem_limit: 1g
     pids_limit: 256
 
-  # Superficie di sola consultazione delle offerte (docs/datasette_offerteEE.md):
+  # Superficie di sola consultazione delle offerte (docs/architecture/web.md):
   # stessa `offerte.db` montata in sola lettura, immagine terza fissata per
   # versione e digest, nessuna SQL libera. Pubblicata solo sul loopback: passa
   # da Caddy su /offerteEE.
@@ -26,7 +26,7 @@ services:
     restart: unless-stopped
     # UID `offerte-mcp` (1002) e GID del gruppo `offerte-db` (1000) del volume:
     # legge il DB 0640 come MCP, senza essere root. L'immagine terza non ha
-    # questi utenti: UID/GID numerici, come da docs/deployment.md.
+    # questi utenti: UID/GID numerici, come da docs/architecture/deployment.md.
     user: "1002:1000"
     entrypoint: ["/config/serve.sh"]
     environment:

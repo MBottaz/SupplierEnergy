@@ -1,0 +1,98 @@
+# ETL
+
+The batch process that turns the three public sources into `offerte.db`. Tables
+and columns: `database.md`. Image, Compose service, timer and lock: see
+`deployment.md`. Facts about the real XML: `../reference/xml-validation-2026-10-14.md`.
+
+## Sources (URLs verified, never invented)
+
+1. **Offers XML**: Portale Offerte by ARERA (open data), electricity, free
+   market; URL `.../offerteML/AAAA_MM/PO_Offerte_E_MLIBERO_AAAAMMGG.xml`, the
+   default of `python -m etl scarica`. Only HTTPS to the allowlisted host,
+   conditional download (ETag / If-Modified-Since); matching SHA-256 means no
+   rebuild.
+2. **Parameters CSV**: `PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv`, columns
+   `nome_parametro,valore,descrizione`, ~100 rows. The date in the filename is
+   the reference date: stored with the values. The snapshot in `data/` is
+   mounted into the ETL and updated manually (TD1).
+3. **PUN**: the monthly series from the "Prezzi storici" CSV of the Portale
+   Offerte Open Data page (column `PUN (€/kWh)`, one value per month), loaded
+   by `python -m etl pun` as series `PUN_MENSILE`. The URL is not dated and
+   lives in `etl/pun.py` (Q1).
+4. **Calculation rules**: the official Portale Offerte documents for the annual
+   expenditure and the synthetic indicators, cited with URL and version in
+   `../open_questions.md` (verified facts). They are documentation, not data:
+   they are cited, not downloaded or redistributed.
+
+Terms of use and source citations: `../open_questions.md`.
+
+## Parser
+
+The full XML is never read by an agent. The parser:
+
+1. is built from the official track (v5.0, section 7, in `etl/codifiche.py`) and
+   the fixture `tests/fixtures/offerta_estratto.xml`;
+2. is **streaming** (`iterparse`, memory freed at every `<offerta>`) and hardened
+   against DTD/external entities (`defusedxml`: external entities and network
+   disabled);
+3. is **tolerant**: every unexpected path or element goes into `extra_json` and
+   is counted in `etl_run.percorsi_sconosciuti`; it never fails the load;
+4. is validated on real data with aggregate SQL queries on the DB (unknown
+   paths, distinct code values, repeated elements, empty fields, date range,
+   duplicates); the summary is in `../reference/xml-validation-2026-10-14.md`.
+
+## Normalization
+
+- dates `dd/mm/yyyy_hh:mm:ss` → ISO 8601, time zone Europe/Rome; default queries
+  filter `data_fine >= today`;
+- prices read with `Decimal`, stored `REAL`, with the original unit of measure;
+- free text from sellers: strip control characters and truncate.
+
+The DB is rebuilt from scratch on every run from the latest raw file, copying
+from the previous one only `parametro`, `pun` and `etl_run`. The PUN-only update
+(`python -m etl pun`) does not rebuild the offers: it starts from a copy of the
+active DB, updates `pun`, and goes through the same atomic swap, so even this
+command never modifies the active DB in place.
+
+## Parameters file
+
+From the file `data/PO_Parametri_Mercato_Libero_E_20261014.csv` (100 rows):
+
+- Names follow a pattern: component prefix (`acc`, `arim`, `asos`, `dis`, `iva`,
+  `pcv`…), customer category (`_d`/`_nd`/`_a`, `_dr`/`_dnr`, `_b1`…`_b6`) and
+  type (`_c` energy, `_f` fixed charge, `_p` power).
+- **The units are not in the file**: €/kWh, €/year or €/POD/year, €/kW/year, odd
+  amounts (`acc_a_h_h` = 4820.0, `gamma` = -73.5737) and dimensionless values
+  (`lambda` = 0.1) coexist. The metadata is not inferred from the names: units,
+  customer categories and BTA bands come from the official documents cited in
+  `../open_questions.md` (verified facts).
+- All rows are always loaded as-is.
+- The CSV is a mounted snapshot, updated manually (TD1).
+- Mandatory parameters checked by the ETL (`pcv_a`, `pcv_c`, `iva_a`, `iva_c`,
+  `lambda`): if missing, the swap is blocked.
+
+## Run
+
+1. Download into a temporary folder with timeout, size limit (100 MB),
+   allowlisted hosts only (`www.ilportaleofferte.it`), HTTPS only.
+2. Raw files are saved temporarily under `raw/AAAA-MM-GG/`. After a successful
+   swap they may be removed; on error they remain until diagnosis.
+3. New DB → `PRAGMA integrity_check` → checks: offers ≥ 50% of the previous run,
+   no null or duplicate keys, mandatory parameters present, latest PUN recent
+   (warning only).
+4. If everything passes: atomic rename, previous version as `offerte.db.prev`.
+   If not: active DB untouched, error recorded in `etl_run`, exit code ≠ 0.
+5. Idempotent; overlapping runs are refused by the lock in the database
+   directory (exit code 3, `deployment.md`).
+6. Scheduled by a host systemd timer once a day, which runs the batch through
+   Compose and restarts the Datasette surface only when the swap succeeded
+   (`deployment.md`).
+
+`offerte.db`, `.new`, `.prev` and `etl.lock` must stay in the same directory, on
+the same persistent volume, so that the rename is atomic and the lock is shared.
+
+## Entry point
+
+`python -m etl` with the subcommands `locale`, `scarica` and `pun`; commands
+print structured JSON, and a failed validation leaves the active database
+unchanged and returns a non-zero exit code. Command lines: `README.md`.

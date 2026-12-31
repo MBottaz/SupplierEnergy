@@ -43,7 +43,7 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
   swap detection and `--immutable` is not used. The daily `offerte-etl.service`
   restarts it after a successful swap; a manual `docker compose --profile etl
   run --rm offerte-etl` still needs the explicit restart
-  (`docs/deployment.md`).
+  (`docs/architecture/deployment.md`).
 - **TD3. Deployments and updates are manual** (`git pull`, build, `up -d`):
   deliberate, no auto-deploy polling. See `todo/operations-runbook.md`.
 - **TD4. Monolithic modules.** `offerte/mcp.py` (schema, server factory, host
@@ -96,7 +96,7 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
 - **Geographic zone codes**: `ZoneOfferta/REGIONE|PROVINCIA|COMUNE` are ISTAT
   codes (2, 3 and 6 digits, leading zeros significant); absent `ZoneOfferta`
   means whole national territory. Name/code tables in `offerte/zone.py` (source
-  and URL in the module); contract in `cerca_offerte_contract.md`.
+  and URL in the module); contract in `architecture/mcp.md`.
 - **XML open-data URL**: `.../offerteML/AAAA_MM/PO_Offerte_E_MLIBERO_AAAAMMGG.xml`,
   default of `python -m etl scarica`.
 - **Parameters CSV URL**: `.../opendata/csv/parametriML/AAAA_MM/PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv`,

@@ -1,12 +1,13 @@
-# Publishing the offers with Datasette: `energia.firewrks.net/offerteEE`
+# Web surface: homepage and `/offerteEE`
 
-The electricity offers table is published through Datasette at the clean
-sub-path **`/offerteEE`** of the public domain. The MCP server
-(`energia.firewrks.net/mcp`) is unchanged: Datasette is an additional read-only
-surface over the same SQLite file.
+The human-facing side of the service on the public domain: an instruction
+homepage at `/` and the electricity offers table at **`/offerteEE`**, served by
+Datasette. The MCP server (`/mcp`, `mcp.md`) is unchanged: Datasette is an
+additional read-only surface over the same SQLite file, and it is the one
+contained exception to "no free SQL" (`index.md` §5).
 
-Related: `docs/architecture.md` (§3, §9–§10), `docs/deployment.md`,
-`docs/cerca_offerte_contract.md`, `docs/open_questions.md`.
+Related: `index.md` §4 public access, `deployment.md` for the runbook,
+`mcp.md`, `../open_questions.md`.
 
 ## 1. URL layout
 
@@ -26,9 +27,8 @@ must stay `offerte.db` (→ slug `offerte`).
 
 ## 2. Free SQL: the explicit decision
 
-`docs/architecture.md` §9/§11 say MCP is the only agent interface and no tool
-accepts free SQL. Datasette is an **exception for read-only table browsing
-only**, contained by configuration (`deploy/datasette/serve.sh`, pinned image):
+MCP is the only agent interface and no tool accepts free SQL. Datasette is an
+**exception for read-only table browsing only**, contained by configuration (`deploy/datasette/serve.sh`, pinned image):
 
 | Capability | Setting | Value |
 |---|---|---|
@@ -121,7 +121,7 @@ Two details that matter:
 **ETL swap:** the ETL atomically replaces `offerte.db`, but Datasette keeps the
 old file open: after a run it keeps serving the previous snapshot (row count
 unchanged until restart). Every ETL run must therefore be followed by
-`docker compose restart offerte-datasette` (TD2, `docs/deployment.md`).
+`docker compose restart offerte-datasette` (TD2, `deployment.md`).
 `--immutable` is not used.
 
 **Local run (no Compose):**

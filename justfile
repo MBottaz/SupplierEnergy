@@ -62,5 +62,9 @@ datasette-locale:
         -v "{{justfile_directory()}}/deploy/datasette:/config:ro,z" \
         --entrypoint /config/serve.sh {{datasette_image}}
 
-# Lint + tipi + test.
-check: lint format-check types test
+# Coerenza della documentazione (indice todo, indice architettura, link relativi).
+docs-check:
+    python3 tools/check_docs.py
+
+# Lint + tipi + test + documentazione.
+check: lint format-check types test docs-check
