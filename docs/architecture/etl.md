@@ -115,8 +115,8 @@ succeeds with an empty mapping and a note in `etl_run`.
 5. Idempotent; overlapping runs are refused by the lock in the database
    directory (exit code 3, `deployment.md`).
 6. Scheduled by a host systemd timer once a day, which runs the batch through
-   Compose and restarts the Datasette surface only when the swap succeeded
-   (`deployment.md`).
+   Compose; Datasette detects the replaced DB file and reloads itself only after
+   a successful swap (`deployment.md`, `web.md`).
 
 `offerte.db`, `.new`, `.prev` and `etl.lock` must stay in the same directory, on
 the same persistent volume, so that the rename is atomic and the lock is shared.

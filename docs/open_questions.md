@@ -33,11 +33,6 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
 
 ## Technical debt
 
-- **TD2. Datasette serves the old snapshot until restarted.** Datasette has no
-  swap detection and `--immutable` is not used. The daily `offerte-etl.service`
-  restarts it after a successful swap; a manual `docker compose --profile etl
-  run --rm offerte-etl` still needs the explicit restart
-  (`docs/architecture/deployment.md`).
 - **TD3. Deployments and updates are manual** (`git pull`, build, `up -d`):
   deliberate, no auto-deploy polling. See `todo/operations-runbook.md`.
 

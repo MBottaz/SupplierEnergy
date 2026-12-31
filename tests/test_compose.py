@@ -107,19 +107,21 @@ def test_datasette_fissata_e_in_sola_lettura_nel_compose_base() -> None:
 
 
 def test_datasette_nega_sql_libera_e_tabelle_operative() -> None:
-    script = (DATASETTE / "serve.sh").read_text(encoding="utf-8")
+    entrypoint = (DATASETTE / "serve.sh").read_text(encoding="utf-8")
+    script = (DATASETTE / "serve.py").read_text(encoding="utf-8")
     metadati = (DATASETTE / "metadata.yaml").read_text(encoding="utf-8")
 
-    for impostazione in (
-        "--setting default_allow_sql off",
-        "--setting allow_download off",
-        "--setting allow_csv_stream off",
-        "--setting base_url /offerteEE/",
-        "--setting sql_time_limit_ms 2000",
-        "--setting max_returned_rows 200",
+    assert 'exec python "$(dirname "$0")/serve.py"' in entrypoint
+    for chiave, valore in (
+        ("default_allow_sql", "off"),
+        ("allow_download", "off"),
+        ("allow_csv_stream", "off"),
+        ("base_url", "/offerteEE/"),
+        ("sql_time_limit_ms", "2000"),
+        ("max_returned_rows", "200"),
     ):
-        assert impostazione in script
-    assert '-m "$(dirname "$0")/metadata.yaml"' in script
+        assert f'"--setting",\n    "{chiave}",\n    "{valore}"' in script
+    assert 'Path(__file__).with_name("metadata.yaml")' in script
     assert "etl_run:\n        allow: false" in metadati
 
 
@@ -282,3 +284,10 @@ def test_docker_compose_config_locale_valido() -> None:
     assert esito.returncode == 0, esito.stderr
     assert "offerte-datasette" in esito.stdout
     assert "offerte-etl" in esito.stdout
+
+
+def test_systemd_non_riavvia_datasette_dopo_letl() -> None:
+    unit = (RADICE / "deploy" / "systemd" / "offerte-etl.service").read_text(encoding="utf-8")
+
+    assert "ExecStartPost" not in unit
+    assert "restart offerte-datasette" not in unit

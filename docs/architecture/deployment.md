@@ -15,6 +15,7 @@ The runtime defaults are suitable for the deployment volume:
 | `OFFERTE_RAW_DIR` | `/var/lib/offerte/raw` | dated raw downloads |
 | `OFFERTE_PARAMETRI` | unset | optional local parameters CSV override; when unset `scarica` downloads the dated CSV alongside the XML |
 | `OFFERTE_FORNITORI` | unset | optional local ARERA seller-names export override (.zip/.xlsx); when unset `scarica` downloads the current export from the ARERA page (a failed download is only a note) |
+| `OFFERTE_DATASETTE_POLL` | `2` | seconds between `serve.py` checks of the database file identity |
 
 An explicit command-line option takes precedence over its environment variable.
 `--db` remains supported by the ETL. The ETL creates and swaps
@@ -146,14 +147,12 @@ docker compose up -d offerte-datasette caddy
 
 `offerte-datasette` pulls the pinned third-party image (no build) and needs no
 extra environment variables: it reads `offerte.db` from the database volume.
-
-Run the ETL manually, then restart the Datasette surface so it serves the new
-snapshot (it keeps the replaced file open). Scheduled runs do this themselves
-(`offerte-etl.service`), manual runs do not:
+Its entrypoint (`deploy/datasette/serve.sh`) runs `serve.py`, which supervises
+Datasette and restarts it when the database file is atomically replaced, so no
+operator restart is needed after an ETL run (scheduled or manual):
 
 ```bash
 docker compose --profile etl run --rm offerte-etl
-docker compose restart offerte-datasette   # serve the new snapshot
 ```
 
 ## ETL timer (systemd)
@@ -163,16 +162,16 @@ scheduling mechanism: no cron, no in-process scheduler, no auto-deploy.
 
 - `offerte-etl.service` (`Type=oneshot`) runs
   `docker compose --profile etl run --rm offerte-etl` in the repository
-  directory as user `elf`, then `ExecStartPost` restarts `offerte-datasette`.
-  `ExecStartPost` runs only when `ExecStart` exits 0, so a failed run and a run
-  refused by the lock never restart Datasette: the `/offerteEE` surface keeps
-  serving the previous snapshot instead of switching to a broken one.
+  directory as user `elf`. A failed run and a run refused by the lock leave the
+  database untouched, so the `/offerteEE` surface keeps serving the previous
+  snapshot; a successful swap changes the DB file identity and Datasette
+  restarts itself within its poll interval.
 - `offerte-etl.timer` fires every day at 05:00 Europe/Rome (the time zone is in
   the calendar expression, the host clock is UTC) with `Persistent=true`, so a
   run skipped while the machine was off happens at the next boot.
 - The overlap guard is the ETL lock, not systemd: a manual run holding
   `etl.lock` makes the scheduled one exit with code 3 (`etl_in_corso`), the unit
-  fails, the database is untouched and Datasette is not restarted. The unit
+  fails, the database is untouched and Datasette keeps serving it. The unit
   takes `TimeoutStartSec=3600` (download plus full parse) and the hardening
   listed in the unit file: `ProtectSystem=strict`, `ProtectHome=read-only`,
   `PrivateDevices`, `RestrictNamespaces`, `UMask=0077`, `MemoryMax=512M`. The
@@ -198,15 +197,14 @@ Verify that it works, without waiting for 05:00:
 
 ```bash
 sudo systemctl start offerte-etl.service         # manual fire, same command line as the timer
-journalctl -u offerte-etl.service -n 50          # ETL JSON output, then the Datasette restart
+journalctl -u offerte-etl.service -n 50          # ETL JSON output
 systemctl show offerte-etl.service -p Result     # success
 curl -fsS 'http://127.0.0.1:8001/offerte/etl_run.json?_size=1'   # Datasette serves the new run
 ```
 
-The last `etl_run` row must match the run just started; if it is older, the
-restart did not happen (see the troubleshooting note below). A run refused by
-the lock shows `Result=exit-code` and `etl_in_corso` in the journal: nothing to
-fix.
+The last `etl_run` row must match the run just started; wait one poll interval
+of `serve.py` if the restart is still in progress. A run refused by the lock
+shows `Result=exit-code` and `etl_in_corso` in the journal: nothing to fix.
 
 To change the time or the frequency, edit `OnCalendar=` in the timer, reinstall
 it as above and check the result with `systemd-analyze calendar
@@ -215,9 +213,7 @@ it as above and check the result with `systemd-analyze calendar
 
 If the first scheduled run fails inside the sandbox while the same command
 works by hand, the journal names the blocked path; the fix is a narrow
-`ReadWritePaths=` for that path, not disabling the hardening. If the unit fails
-only at the `docker compose restart offerte-datasette` step, `offerte-datasette`
-is not running.
+`ReadWritePaths=` for that path, not disabling the hardening.
 
 ## Deploy and shut down (runbook)
 
@@ -331,8 +327,7 @@ git pull
 docker compose build                                   # offerte:local image
 docker compose build caddy                             # Caddyfile, homepage and guide changed
 docker compose up -d offerte-datasette caddy           # recreate on the new image/config
-docker compose --profile etl run --rm offerte-etl      # refresh offers/PUN (one-shot, locked)
-docker compose restart offerte-datasette               # serve the new snapshot on /offerteEE
+docker compose --profile etl run --rm offerte-etl      # refresh offers/PUN (one-shot, locked; Datasette reloads itself)
 ```
 
 If `offerte-datasette` restarts in a loop, the container cannot read the
@@ -459,5 +454,5 @@ stays a controlled error, not a silently empty database.
 - Datasette's readiness endpoint is checked on host loopback (or via
   `docker compose exec`), not through Caddy (which exposes the homepage and
   serves `/offerteEE`).
-- ETL timer and the Datasette restart rule: see `etl.md` and the systemd
-  section above (TD2).
+- ETL timer and the Datasette reload rule: see `etl.md` and the systemd
+  section above.

@@ -69,8 +69,9 @@ docker compose build                          # the ETL batch image
 docker compose --profile etl run --rm offerte-etl   # one-shot ETL job, exits when done
 docker compose -f compose.yml -f deploy/compose.local.yml up -d offerte-datasette  # local surface on 127.0.0.1:8001
 docker compose up -d offerte-datasette caddy  # with the production override: surface and ingress
-docker compose restart offerte-datasette      # it keeps the replaced file open
 ```
+
+Datasette reloads itself after an atomic database swap; no restart is required.
 
 Production adds `COMPOSE_FILE=compose.yml:deploy/compose.prod.yml` (Datasette at
 `/offerteEE` in a pinned container, Caddy as the only public ingress, local

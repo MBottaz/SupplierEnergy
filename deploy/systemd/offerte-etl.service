@@ -1,10 +1,9 @@
-# Job ETL giornaliero: un'esecuzione del profilo `etl` di Compose e, solo se lo
-# scambio atomico è avvenuto, il riavvio di `offerte-datasette`, che tiene
-# aperto il file sostituito. Installazione e verifica: docs/deployment.md.
+# Job ETL giornaliero: un'esecuzione del profilo `etl` di Compose. Datasette
+# sorveglia l'identità di `offerte.db` e si riavvia da solo dopo lo swap atomico.
+# Installazione e verifica: docs/architecture/deployment.md.
 #
 # L'esecuzione sovrapposta è rifiutata dal lock dell'ETL (`etl.lock`, uscita 3):
-# in quel caso il job fallisce senza toccare il database e senza riavviare
-# Datasette (`ExecStartPost` non parte se `ExecStart` esce con un errore).
+# in quel caso il job fallisce senza toccare il database.
 [Unit]
 Description=ETL offerte del mercato libero (Compose, profilo etl)
 Documentation=file:///home/elf/offerte/docs/deployment.md
@@ -21,7 +20,6 @@ User=elf
 WorkingDirectory=/home/elf/offerte
 Environment=HOME=/home/elf
 ExecStart=/usr/bin/docker compose --profile etl run --rm offerte-etl
-ExecStartPost=/usr/bin/docker compose restart offerte-datasette
 # Limite generoso: download dell'XML e parsing completo. Il timeout del comando
 # è dell'ETL stesso (download) e della validazione (query), non un'attesa muta.
 TimeoutStartSec=3600

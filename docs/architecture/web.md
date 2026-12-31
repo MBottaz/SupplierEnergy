@@ -101,10 +101,11 @@ offerte-datasette:
 bind mount (and runs as the host UID/GID), so local runs use the same image,
 entrypoint, settings and metadata as production.
 
-`deploy/datasette/serve.sh` is the single place holding the settings (Compose
-and the local run both use it). Datasette 0.65 has **no configuration file**: its
-`--config` option is the deprecated `name:value` setting form, so all settings
-are `--setting` flags in that script.
+`deploy/datasette/serve.sh` is the container entrypoint; it delegates to
+`serve.py`, the single place holding the Datasette settings and the database
+supervisor. Datasette 0.65 has **no configuration file**: its `--config` option
+is the deprecated `name:value` setting form, so all settings are `--setting`
+flags in `serve.py`.
 
 Caddy route order in `deploy/caddy/Caddyfile`:
 
@@ -136,11 +137,11 @@ Two details that matter:
   argument as a path matcher (`redir "/x" 302` becomes matcher `/x`, target
   `302`).
 
-**ETL swap:** the ETL atomically replaces `offerte.db`, but Datasette keeps the
-old file open: after a run it keeps serving the previous snapshot (row count
-unchanged until restart). Every ETL run must therefore be followed by
-`docker compose restart offerte-datasette` (TD2, `deployment.md`).
-`--immutable` is not used.
+**ETL swap:** the ETL atomically replaces `offerte.db`; Datasette would keep
+the old inode open, so `serve.py` watches the file identity (device and inode)
+and restarts its Datasette child when it changes. Manual and scheduled ETL runs
+both become visible within the poll interval (`OFFERTE_DATASETTE_POLL`, default
+2 s), without an operator restart. `--immutable` is not used.
 
 **Local run (local Compose override):**
 
