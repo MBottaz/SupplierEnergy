@@ -1,5 +1,10 @@
 # Materialize active decision table and status table
 
+Done: 2026-12-31 (commit 059cb61)
+Outcome: `etl/decisionale.py` materializes indexed `offerte_attive` and 1-row
+`stato` inside `offerte.db.new` before the swap, decoded from `etl/codifiche.py`
+(including verified `TIPOLOGIA_FASCE`/`DOMESTICO_RESIDENTE`); `just check` passes.
+
 Depends on: remove-offerte-package
 Open questions: Q2
 
