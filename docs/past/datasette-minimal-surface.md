@@ -1,5 +1,9 @@
 # Configure minimal Datasette surface
 
+Done: 2026-12-31 (commit 280af6f)
+Outcome: `/offerteEE` redirects to `offerte_attive` with the four default
+facets, `stato` is advertised, raw tables are hidden and `etl_run` stays denied.
+
 Depends on: simplify-datasette-stack, offerte-decision-table
 Open questions: —
 
