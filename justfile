@@ -41,11 +41,11 @@ etl-reale:
 etl-scarica:
     uv run python -m etl scarica --db build/offerte.db --raw-dir raw
 
-# Scarica il file "Prezzi storici" e aggiorna il PUN mensile nel DB (usa la rete).
+# Scarica il workbook ARERA PLACET e aggiorna il PUN mensile nel DB (usa la rete).
 etl-pun:
     uv run python -m etl pun --db build/offerte.db --raw-dir raw
 
-# Carica il PUN mensile da un CSV locale: just etl-pun-file PERCORSO.
+# Carica il PUN mensile da un file locale (.xlsx o .csv): just etl-pun-file PERCORSO.
 etl-pun-file FILE:
     uv run python -m etl pun --db build/offerte.db --file "{{FILE}}"
 

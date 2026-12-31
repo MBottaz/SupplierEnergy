@@ -17,7 +17,6 @@ Regole (docs/open_questions.md, verified facts):
 
 from __future__ import annotations
 
-import io
 import re
 import sqlite3
 import xml.etree.ElementTree as ET
@@ -26,6 +25,8 @@ import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urljoin
+
+from etl.xlsx import righe_foglio
 
 #: Pagina che pubblica i link di export dell'Anagrafica Operatori ARERA.
 URL_PAGINA = "https://www.arera.it/area-operatori/ricerca-operatori"
@@ -36,8 +37,6 @@ PREFISSO_EXPORT = "/fileadmin/ricercaoperatori/export-mercato-vend"
 MAX_TESTO = 300
 MAX_ERRORE = 120
 
-_NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
-_TAG_TESTO = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}t"
 _HREF_EXPORT = re.compile(
     r"""href=["']([^"']*export-mercato-vend[^"']*\.zip)["']""",
     re.IGNORECASE,
@@ -69,7 +68,7 @@ def leggi_fornitori(percorso: str | Path) -> tuple[tuple[str, str], ...]:
     """Legge l'export (zip con xlsx o xlsx diretto) e ritorna `(piva, nome)`."""
     try:
         dati_xlsx = _estrai_xlsx(Path(percorso))
-        righe = _righe_xlsx(dati_xlsx)
+        righe = righe_foglio(dati_xlsx)
     except (zipfile.BadZipFile, ET.ParseError, KeyError, zlib.error) as errore:
         raise ValueError("export fornitori non è un file xlsx/zIP valido") from errore
     return _mappa_fornitori(righe)
@@ -101,74 +100,6 @@ def _estrai_xlsx(percorso: Path) -> bytes:
         if len(fogli) != 1:
             raise ValueError(f"export fornitori con {len(fogli)} file xlsx")
         return archivio.read(fogli[0])
-
-
-def _righe_xlsx(dati: bytes) -> list[dict[int, str]]:
-    """Legge il primo foglio dell'xlsx come righe `indice_colonna -> valore`."""
-    with zipfile.ZipFile(io.BytesIO(dati)) as archivio:
-        nomi = archivio.namelist()
-        condivisi = _testi_condivisi(archivio)
-        foglio = _primo_foglio(nomi)
-        radice = ET.fromstring(archivio.read(foglio))
-    righe: list[dict[int, str]] = []
-    for riga in radice.findall(".//m:row", _NS):
-        valori: dict[int, str] = {}
-        for posizione, cella in enumerate(riga.findall("m:c", _NS)):
-            riferimento = cella.get("r")
-            indice = _indice_colonna(riferimento) if riferimento else posizione
-            valori[indice] = _valore_cella(cella, condivisi)
-        righe.append(valori)
-    return righe
-
-
-def _primo_foglio(nomi: list[str]) -> str:
-    for candidato in ("xl/worksheets/sheet1.xml",):
-        if candidato in nomi:
-            return candidato
-    fogli = sorted(nome for nome in nomi if re.fullmatch(r"xl/worksheets/sheet\d+\.xml", nome))
-    if not fogli:
-        raise ValueError("xlsx senza foglio di lavoro")
-    return fogli[0]
-
-
-def _testi_condivisi(archivio: zipfile.ZipFile) -> list[str]:
-    if "xl/sharedStrings.xml" not in archivio.namelist():
-        return []
-    radice = ET.fromstring(archivio.read("xl/sharedStrings.xml"))
-    return [
-        "".join(testo.text or "" for testo in voce.iter(_TAG_TESTO))
-        for voce in radice.findall("m:si", _NS)
-    ]
-
-
-def _valore_cella(cella: ET.Element, condivisi: list[str]) -> str:
-    tipo = cella.get("t")
-    if tipo == "inlineStr":
-        return "".join(testo.text or "" for testo in cella.iter(_TAG_TESTO))
-    valore = cella.find("m:v", _NS)
-    if valore is None or valore.text is None:
-        return ""
-    testo = valore.text
-    if tipo == "s":
-        try:
-            return condivisi[int(testo)]
-        except (ValueError, IndexError):
-            raise ValueError(f"indice shared string non valido: {_breve(testo)}") from None
-    return testo
-
-
-def _indice_colonna(riferimento: str) -> int:
-    lettere = ""
-    for carattere in riferimento:
-        if not carattere.isalpha():
-            break
-        lettere += carattere.upper()
-    if not lettere:
-        raise ValueError(f"riferimento di cella non valido: {_breve(riferimento)}")
-    indice = 0
-    for carattere in lettere:
-        indice = indice * 26 + (ord(carattere) - ord("A") + 1)
-    return indice - 1
 
 
 def _mappa_fornitori(righe: list[dict[int, str]]) -> tuple[tuple[str, str], ...]:

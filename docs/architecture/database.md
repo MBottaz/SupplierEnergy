@@ -21,7 +21,7 @@ of one file:
 | Decodings | `codifica` | the official track (PDF/tables published by Acquirente Unico for the SII), copied by hand in `etl/codifiche.py` |
 | Seller names | `fornitore` | the ARERA "Ricerca operatori" export of free-market electricity sellers (§8) |
 | Regulated values | `parametro` | the CSV `PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv` |
-| Market index | `pun` | the PUN series (monthly from the Portale Offerte "Prezzi storici") |
+| Market index | `pun` | the PUN series (monthly from the ARERA PLACET workbook) |
 | Decision tables | `offerte_attive`, `stato` | materialized by the ETL from the tables above, before the atomic swap (§12) |
 | Operations | `etl_run` | the ETL itself (provenance, validation outcome, unknown XML paths) |
 
@@ -331,7 +331,7 @@ which, so a monthly and a daily series never collide.
 | --- | --- | --- | --- |
 | `data` | TEXT | no | Day, `YYYY-MM-DD` |
 | `valore_eur_mwh` | REAL | yes | PUN in €/MWh |
-| `serie` | TEXT | no | `PUN_MENSILE` (one value per month, updated by `python -m etl pun`) |
+| `serie` | TEXT | no | `PUN_MENSILE` (one value per month from the ARERA PLACET workbook, updated by `python -m etl pun`) |
 
 `PUN_MENSILE` rows carry the first day of the month to which the monthly
 average refers. The table is empty until `python -m etl pun` has been run.
@@ -415,7 +415,7 @@ Indexes: `(tipo_cliente, tipo_offerta)`, `struttura_fasce`, `ambito_geografico`,
 | `ultimo_pun_mese` | TEXT | Latest `pun.data` of series `PUN_MENSILE` (first day of the month), null if no PUN loaded |
 | `ultimo_pun_eur_kwh` | REAL | Latest monthly PUN value converted from €/MWh to €/kWh |
 | `lambda_perdite` | REAL | Latest `parametro` value for `lambda` (decoded loss coefficient) |
-| `fonte` | TEXT | `Portale Offerte (Acquirente Unico), sezione Open data` |
+| `fonte` | TEXT | `Portale Offerte (Acquirente Unico), sezione Open data; PUN: ARERA (PLACET), CC BY-SA 4.0` |
 
 `python -m etl pun` refreshes `stato` in the copied DB before its atomic swap, so
 the latest PUN never lags behind the offers.

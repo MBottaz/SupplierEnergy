@@ -21,7 +21,7 @@ FIXTURE_CSV = Path(__file__).parent / "fixtures" / "PO_Parametri_Mercato_Libero_
 FIXTURE_FORNITORI = Path(__file__).parent / "fixtures" / "arera_venditori_estratto.zip"
 FIXTURE_PUN = Path(__file__).parent / "fixtures" / "pun_storico_estratto.csv"
 SNAPSHOT = "2026-10-14"
-FONTE = "Portale Offerte (Acquirente Unico), sezione Open data"
+FONTE = "Portale Offerte (Acquirente Unico), sezione Open data; PUN: ARERA (PLACET), CC BY-SA 4.0"
 
 TESTA = "<ListaOfferteMercatoLibero>"
 CODA = "</ListaOfferteMercatoLibero>"

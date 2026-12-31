@@ -3,7 +3,8 @@
 Publishes the Italian free-market electricity offers over one SQLite file as a
 read-only Datasette surface at `/offerteEE`, browsable by people and queryable
 via URL (JSON/CSV) by AI agents. Sources: the Portale Offerte open data (offers
-XML, parameters CSV) and the monthly PUN.
+XML, parameters CSV), the ARERA seller-name export and the ARERA PLACET
+monthly PUN workbook.
 
 Public service: <https://energia.firewrks.net> (Italian homepage, with the
 Markdown guide for AI agents at <https://energia.firewrks.net/guide.md>).
@@ -60,7 +61,10 @@ uv run python -m etl pun --db build/offerte.db --raw-dir raw
 `scarica` downloads the dated parameters CSV and the current ARERA seller-name
 export alongside the XML (a failed seller export is only a note); `--parametri`
 (or `OFFERTE_PARAMETRI`) and `--fornitori` (or `OFFERTE_FORNITORI`) use local
-files instead as manual fallbacks.
+files instead as manual fallbacks. `pun` reads the current ARERA PLACET page,
+downloads the linked monthly workbook and loads the PUN series; `--file` (or
+`just etl-pun-file`) still accepts a local `.xlsx` or the legacy
+"Prezzi storici" `.csv`, and `--url` overrides the direct download.
 
 ## Docker
 

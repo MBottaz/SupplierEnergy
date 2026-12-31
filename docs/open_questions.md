@@ -5,17 +5,6 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
 
 ## Open questions
 
-- **Q1. Stability of the Prezzi storici file URL and its update cadence.** The
-  monthly PUN CSV sits in `resources/cms/documents/` with an opaque name and no
-  date: if the Portale replaces it, the download fails. The Open Data page still
-  links the same URL and states “Ultimo aggiornamento: 07-10-2026”; the CSV
-  responds with `Last-Modified: Wed, 07 Oct 2026 11:29:41 GMT` and its series
-  ends at 2026-09 (checked 2026-12-31), while the ARERA PLACET workbook already
-  publishes PUN Index GME for 2026-10 and 2026-11. The update cadence is
-  therefore not monthly/reliable. The URL is a constant in `etl/pun.py` and can
-  be overridden with `--url`; the failure is contained (a stale series, not a
-  broken DB). A staleness warning (last month in series vs. today) is the
-  accepted mitigation.
 - **Q3. How `01` and `99` combine when both `TIPO_DISPACCIAMENTO` codes are
   declared.** Track v5.0 §1 point 10 makes the section repeatable: different
   codes may coexist, the same code cannot repeat (validation error 15), code
@@ -39,14 +28,18 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
   Unico… La riproduzione… sono consentiti esclusivamente per uso personale, in
   nessun caso a fini commerciali, salvo consenso scritto… In ogni caso,
   l'utilizzo del contenuto del presente sito deve essere effettuato menzionando
-  la fonte 'Portale Offerte'.” The ETL downloads only from the Open data section
-  (offers XML, parameters CSV, "Prezzi storici" CSV). The citation duty is
-  implemented as the `fonte` field of every `cerca_offerte` result and in the
-  homepage and Datasette metadata: “Portale Offerte (Acquirente Unico), sezione
-  Open data”.
-  The non-commercial wording governs the rest of the site: re-check before any
-  commercial use. The calculation rules below are **outside** the Open data
-  section: cite them, do not redistribute the files.
+  la fonte 'Portale Offerte'.” The ETL downloads the offers XML and parameters
+  CSV from that Open data section. ARERA's site terms (“Termini e condizioni
+  d'uso del sito”, revised 27/03/2025) allow reuse of published data and
+  documents with attribution and ShareAlike under Creative Commons BY-SA 4.0;
+  the ETL reads the ARERA seller export and the PLACET PUN workbook, and
+  redistributes only the derived values in the database. The citation duty is
+  implemented as the `fonte` field of `stato` and in the homepage, guide and
+  Datasette metadata: “Portale Offerte (Acquirente Unico), sezione Open data;
+  PUN: ARERA (PLACET), CC BY-SA 4.0”.
+  The non-commercial wording governs the rest of the Portale Offerte site:
+  re-check before any commercial use. The calculation rules below are **outside**
+  the Open data section: cite them, do not redistribute the files.
 - **Seller names (Q2 resolved)**: ARERA "Ricerca operatori"
   (`https://www.arera.it/area-operatori/ricerca-operatori`), export "Estrai
   tutti i venditori del mercato libero elettrico in formato excel"
@@ -91,9 +84,23 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
 - **Parameters CSV URL**: `.../opendata/csv/parametriML/AAAA_MM/PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv`,
   listed on the Open Data page; the `parametri/PO_Parametri_E_…` URL serves the
   same content. The date in the filename is the reference date.
-- **"Prezzi storici" as the source of the monthly PUN**: `;`-separated CSV in
-  cp1252, columns `AnnoMese` (`AAAAMM`) and `PUN (€/kWh)`, one value per month
-  since 2020, converted to €/MWh, stored series `PUN_MENSILE` (`etl/pun.py`).
+- **Monthly PUN source (Q1 resolved)**: the Portale Offerte Open Data page
+  keeps the "Prezzi storici" CSV at a non-dated CMS URL
+  (`.../cms/documents/0c916785cbc1c33483b3dee7fc53c7a5.csv`), last updated
+  07-10-2026 and ending at 2026-09 (checked 2026-12-31), even though the same
+  page republishes offers XML and "Parametri (csv)" daily with dated paths. It
+  is stale and its URL can change silently; the ETL keeps accepting this CSV
+  format (`;`, cp1252, `AnnoMese` `AAAAMM`, `PUN (€/kWh)`) via `--file`/`--url`.
+  The current source is the ARERA PLACET page
+  `https://www.arera.it/consumatori/offerte-standard-per-i-clienti-finali-placet`:
+  its "valori precedenti" link points to
+  `.../offerte_placet/MM-YY_pubblicazione_prezzo_PLACET_EEL.xlsx` (checked
+  2026-12-31: `11-26_...xlsx`, modified 2026-12-02, values through 2026-11);
+  `python -m etl pun` reads that link from the page on every run. The sheet
+  `P_ING_elettrico_da genn 2025` monorario `Media mensile` column equals Prezzi
+  storici for every overlapping month 2025-01–2026-09 (e.g. 2026-09: 0.207542
+  €/kWh) and the second sheet covers 2018-02–2024-12; the values are €/kWh in
+  the source and stored in €/MWh as series `PUN_MENSILE` (`etl/pun.py`).
 - **Monthly PUN weighting (Q5 resolved)**: the monthly PUN Index GME is the
   arithmetic monthly mean of the interval PUN Index GME values, not a
   month-level quantity-weighted average. GME DTF n. 25 MPE of 31/12/2024

@@ -4,8 +4,9 @@
 title: Offerte energia — mercato libero
 description: >-
   Offerte del mercato libero elettrico italiano, normalizzate dal Portale
-  Offerte (Acquirente Unico), sezione Open data.
-source: Portale Offerte (Acquirente Unico), sezione Open data
+  Offerte (Acquirente Unico), sezione Open data; PUN mensile da ARERA PLACET
+  (CC BY-SA 4.0).
+source: Portale Offerte (Acquirente Unico), sezione Open data; PUN: ARERA (PLACET), CC BY-SA 4.0
 source_url: https://www.ilportaleofferte.it/portaleOfferte/it/open-data.page
 about: Energia — energia.firewrks.net
 about_url: https://energia.firewrks.net/
@@ -59,7 +60,9 @@ databases:
           senza unità (docs/open_questions.md, verified sources and facts).
       pun:
         hidden: true
-        description: Serie mensile del PUN in €/MWh.
+        description: >-
+          Serie mensile del PUN in €/MWh dal workbook ARERA PLACET (CC BY-SA
+          4.0).
       # Interni operativi dell'ETL: negati anche all'URL diretto.
       etl_run:
         allow: false

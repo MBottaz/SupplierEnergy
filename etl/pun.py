@@ -1,21 +1,23 @@
-"""PUN mensile dal file "Prezzi storici" del Portale Offerte (architettura §4).
+"""PUN mensile dal workbook ARERA PLACET (docs/architecture/etl.md).
 
-Fonte: pagina Open Data di `ilportaleofferte.it`, voce "Prezzi storici - indici a
-pubblica diffusione". Il documento è un CSV aggiornato a mese concluso; non ha un
-URL open data datato come l'XML, quindi l'indirizzo è quello del documento CMS e
-va verificato se il Portale lo sostituisce.
+Fonte: pagina ARERA "Offerte standard per i clienti finali - PLACET", link al
+file `MM-YY_pubblicazione_prezzo_PLACET_EEL.xlsx`. Il nome del file cambia a
+ogni pubblicazione mensile: si legge la pagina e si estrae l'href, non si
+indovina l'URL. Il foglio `P_ING_elettrico_da genn 2025` contiene la media
+mensile monorario del PUN Index GME (delibera 555/2017/R/com, comma 20.1); il
+foglio precedente copre fino a dicembre 2024. L'unità di misura è scritta
+nell'intestazione (`P_INGM monorario (€/kWh)`): il valore si converte in €/MWh
+moltiplicando per 1000, senza indovinare formati diversi.
 
-Formato: CSV con separatore `;`, codifica cp1252, colonna `AnnoMese` (`AAAAMM`) e
-colonna `PUN (€/kWh)`. Le altre colonne (PSV, CMEM, …) riguardano il gas e si
-ignorano. L'unità di misura è scritta nell'intestazione della colonna: il valore
-si converte in €/MWh moltiplicando per 1000, senza indovinare formati diversi.
+Resta accettato anche il vecchio CSV "Prezzi storici" del Portale Offerte
+(separatore `;`, codifica cp1252, colonne `AnnoMese` e `PUN (€/kWh)`), per
+`--file` o `--url`. Il formato si riconosce dal contenuto del file.
 
 La serie salvata è `PUN_MENSILE`: un valore per mese. Il valore mensile è la
-media aritmetica mensile del PUN Index GME (ARERA PLACET, delibera 555/2017/R/com
-comma 20.1), dove ogni valore di intervallo è ponderato per le quantità di
-MGP (GME DTF n. 25 MPE); non è una media mensile ponderata per i volumi. Si
-salva il dato così come pubblicato e la scelta dell'indice per una singola
-offerta spetta al calcolo, non a questo modulo.
+media aritmetica mensile del PUN Index GME, dove ogni valore di intervallo è
+ponderato per le quantità di MGP (GME DTF n. 25 MPE); non è una media mensile
+ponderata per i volumi. Si salva il dato così come pubblicato e la scelta
+dell'indice per una singola offerta spetta al calcolo, non a questo modulo.
 """
 
 from __future__ import annotations
@@ -23,17 +25,21 @@ from __future__ import annotations
 import csv
 import re
 import sqlite3
+import xml.etree.ElementTree as ET
+import zipfile
+import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass
+from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+from urllib.parse import urljoin
 
-#: Documento "Prezzi storici (csv)" della pagina Open Data. URL non datato:
-#: se il Portale lo sostituisce, va aggiornato qui (questione aperta).
-URL_PUN = (
-    "https://www.ilportaleofferte.it/portaleOfferte/resources/cms/documents/"
-    "0c916785cbc1c33483b3dee7fc53c7a5.csv"
-)
+from etl.xlsx import fogli as fogli_xlsx
+from etl.xlsx import righe_foglio
+
+#: Pagina ARERA che pubblica il link al workbook mensile del PUN PLACET.
+URL_PAGINA_PLACET = "https://www.arera.it/consumatori/offerte-standard-per-i-clienti-finali-placet"
 
 #: Nome della serie salvata in `pun`. Un solo valore per mese.
 SERIE = "PUN_MENSILE"
@@ -51,6 +57,11 @@ FATTORI_EUR_MWH = {
 
 _UNITA = re.compile(r"\(([^)]+)\)")
 _PERIODO = re.compile(r"^(\d{4})(0[1-9]|1[0-2])$")
+_HREF_PLACET = re.compile(
+    r"""href=["']([^"']*_pubblicazione_prezzo_PLACET_EEL\.xlsx)["']""",
+    re.IGNORECASE,
+)
+_SERIALE_EPOCA = date(1899, 12, 30)
 
 
 @dataclass(frozen=True)
@@ -81,9 +92,17 @@ class EsitoPun:
     ultima: str | None
 
 
-def nome_file_raw(giorno: str) -> str:
+def nome_file_raw(giorno: str, *, estensione: str = ".xlsx") -> str:
     """Nome descrittivo del raw scaricato, per la cartella datata."""
-    return f"PO_Prezzi_Storici_{giorno.replace('-', '')}.csv"
+    return f"ARERA_PUN_PLACET_{giorno.replace('-', '')}{estensione}"
+
+
+def url_placet_da_pagina(html: str) -> str:
+    """Estrae dalla pagina ARERA PLACET l'URL assoluto del workbook del PUN."""
+    trovati = sorted(set(_HREF_PLACET.findall(html)))
+    if len(trovati) != 1:
+        raise ValueError(f"link workbook PUN ARERA trovato {len(trovati)} volte")
+    return str(urljoin(URL_PAGINA_PLACET, trovati[0]))
 
 
 def serie_mensile(serie: str) -> bool:
@@ -92,12 +111,20 @@ def serie_mensile(serie: str) -> bool:
 
 
 def leggi_pun(percorso: str | Path) -> LetturaPun:
+    """Legge il PUN dal workbook PLACET o dal CSV Prezzi storici."""
+    cammino = Path(percorso)
+    if zipfile.is_zipfile(cammino):
+        return _leggi_pun_xlsx(cammino)
+    return _leggi_pun_csv(cammino)
+
+
+def _leggi_pun_csv(percorso: Path) -> LetturaPun:
     """Legge il CSV dei prezzi storici e restituisce le righe del PUN.
 
     Un valore PUN assente è una riga scartata; un periodo malformato o duplicato
     è un errore: significa che il file non è quello atteso.
     """
-    with Path(percorso).open("r", encoding="cp1252", newline="") as flusso:
+    with percorso.open("r", encoding="cp1252", newline="") as flusso:
         lettore = csv.reader(flusso, delimiter=";")
         try:
             intestazione = next(lettore)
@@ -125,11 +152,64 @@ def leggi_pun(percorso: str | Path) -> LetturaPun:
     return LetturaPun(righe=tuple(righe[data] for data in sorted(righe)), n_scartate=scartate)
 
 
+def _leggi_pun_xlsx(percorso: Path) -> LetturaPun:
+    """Legge la tabella monorario del workbook PLACET (tutti i fogli)."""
+    try:
+        dati = percorso.read_bytes()
+        elenco = fogli_xlsx(dati)
+    except (zipfile.BadZipFile, ET.ParseError, KeyError, ValueError, zlib.error) as errore:
+        raise ValueError("file PUN xlsx non valido") from errore
+
+    righe: dict[str, RigaPun] = {}
+    for _, foglio in elenco:
+        try:
+            celle = righe_foglio(dati, foglio)
+        except (zipfile.BadZipFile, ET.ParseError, KeyError, ValueError, zlib.error) as errore:
+            raise ValueError("file PUN xlsx non valido") from errore
+        for data, valore in _valori_monorario(celle, foglio):
+            if data in righe:
+                raise ValueError(f"periodo duplicato nel workbook PLACET: {data}")
+            righe[data] = RigaPun(data=data, valore_eur_mwh=valore)
+    if not righe:
+        raise ValueError("file PUN senza valori mensili")
+    return LetturaPun(righe=tuple(righe[data] for data in sorted(righe)), n_scartate=0)
+
+
+def _valori_monorario(righe: list[dict[int, str]], foglio: str) -> list[tuple[str, Decimal]]:
+    for indice, riga in enumerate(righe):
+        colonna_data = next(
+            (col for col, testo in riga.items() if "monorario" in testo.casefold()), None
+        )
+        if colonna_data is None:
+            continue
+        colonna_valore = next(
+            (col for col, testo in riga.items() if "media mensile" in testo.casefold()), None
+        )
+        if colonna_valore is None:
+            raise ValueError(f"colonna Media mensile assente nel foglio {foglio}")
+        fattore = _fattore(riga[colonna_data])
+        valori: list[tuple[str, Decimal]] = []
+        for numero, dati in enumerate(righe[indice + 1 :], start=indice + 2):
+            bruto_data = dati.get(colonna_data, "").strip()
+            bruto_valore = dati.get(colonna_valore, "").strip()
+            if not bruto_data and not bruto_valore:
+                break
+            if not bruto_data or not bruto_valore:
+                raise ValueError(f"riga incompleta nel foglio {foglio} alla riga {numero}")
+            data = _data_da_seriale(bruto_data)
+            valore = _decimale(bruto_valore)
+            if valore is None:
+                raise ValueError(f"valore PUN assente nel foglio {foglio} alla riga {numero}")
+            valori.append((data, valore * fattore))
+        return valori
+    return []
+
+
 def carica_pun(conn: sqlite3.Connection, percorso: str | Path) -> EsitoPun:
     """Carica (o aggiorna) il PUN mensile nel DB. Idempotente.
 
     La chiave è `(data, serie)`: ricaricare lo stesso file non duplica righe e
-    un valore rivisto dal Portale sostituisce quello vecchio.
+    un valore rivisto da ARERA sostituisce quello vecchio.
     """
     lettura = leggi_pun(percorso)
     with conn:
@@ -200,6 +280,20 @@ def _data(grezzo: str) -> str:
     if trovato is None:
         raise ValueError(f"periodo non valido: {_breve(grezzo)}")
     return f"{trovato.group(1)}-{trovato.group(2)}-01"
+
+
+def _data_da_seriale(grezzo: str) -> str:
+    try:
+        seriale = Decimal(grezzo.strip())
+    except InvalidOperation:
+        raise ValueError(f"periodo non valido: {_breve(grezzo)}") from None
+    if seriale <= 0 or seriale != seriale.to_integral_value():
+        raise ValueError(f"periodo non valido: {_breve(grezzo)}")
+    try:
+        giorno = _SERIALE_EPOCA + timedelta(days=int(seriale))
+    except OverflowError:
+        raise ValueError(f"periodo non valido: {_breve(grezzo)}") from None
+    return f"{giorno.year:04d}-{giorno.month:02d}-01"
 
 
 def _decimale(grezzo: str) -> Decimal | None:

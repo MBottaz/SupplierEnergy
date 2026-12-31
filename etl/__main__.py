@@ -2,7 +2,7 @@
 
 - `locale`: ricarica il DB da un raw già scaricato.
 - `scarica`: scarica XML, CSV dei parametri ed export ARERA e carica il DB.
-- `pun`: aggiorna il PUN mensile dal CSV "Prezzi storici".
+- `pun`: aggiorna il PUN mensile dal workbook ARERA PLACET.
 
 Le opzioni, il dispatch e l'output JSON vivono rispettivamente in `etl/cli.py`,
 `etl/comandi.py` e `etl/output.py`.

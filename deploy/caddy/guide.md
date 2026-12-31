@@ -1,7 +1,9 @@
 # Energia — guida per agenti AI
 
 Dati: **Portale Offerte (Acquirente Unico), sezione Open data** — attribuzione
-obbligatoria in ogni uso o citazione.
+obbligatoria in ogni uso o citazione. PUN mensile:
+[**ARERA (PLACET)**](https://www.arera.it/consumatori/offerte-standard-per-i-clienti-finali-placet),
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/).
 
 Base URL: `https://energia.firewrks.net/offerteEE/`
 

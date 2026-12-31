@@ -25,7 +25,8 @@ ERRORI = {
     "url_non_ammesso": "URL non ammesso: servono HTTPS e un host in allowlist.",
     "download_fallito": "Download non riuscito.",
     "download_troppo_grande": "Il file scaricato supera il limite di dimensione.",
-    "pun_non_valido": "Il file dei prezzi storici non è nel formato atteso.",
+    "pun_non_valido": "Il file del PUN non è nel formato atteso.",
+    "fonte_pun_non_valida": "La pagina ARERA PLACET non pubblica un solo link al workbook del PUN.",
     "etl_in_corso": "Un'altra esecuzione ETL è già in corso.",
 }
 

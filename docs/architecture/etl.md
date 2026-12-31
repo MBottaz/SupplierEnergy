@@ -24,10 +24,14 @@ and columns: `database.md`. Image, Compose service, timer and lock: see
    merger/unmatched-VAT policy are in `../open_questions.md` (verified facts).
    `--fornitori` (or `OFFERTE_FORNITORI`) overrides the download with a local
    zip/xlsx.
-4. **PUN**: the monthly series from the "Prezzi storici" CSV of the Portale
-   Offerte Open Data page (column `PUN (€/kWh)`, one value per month), loaded
-   by `python -m etl pun` as series `PUN_MENSILE`. The URL is not dated and
-   lives in `etl/pun.py` (Q1).
+4. **PUN**: the monthly series from the ARERA PLACET workbook linked by the
+   PLACET page (`.../offerte_placet/MM-YY_pubblicazione_prezzo_PLACET_EEL.xlsx`).
+   `python -m etl pun` reads the current link from the page, parses the xlsx
+   with the standard library (`zip` + XML) and loads the monorario `Media
+   mensile` values (`P_INGM monorario (€/kWh)`, converted to €/MWh) as series
+   `PUN_MENSILE`. The old Portale Offerte "Prezzi storici" CSV is still accepted
+   via `--file`/`--url`; the format is detected from the content. Source,
+   cadence and licence: `../open_questions.md` (verified facts).
 5. **Calculation rules**: the official Portale Offerte documents for the annual
    expenditure and the synthetic indicators, cited with URL and version in
    `../open_questions.md` (verified facts). They are documentation, not data:
@@ -64,7 +68,9 @@ decision tables `offerte_attive` and `stato` are materialized in the new DB
 before the swap (`database.md` §12). The PUN-only update (`python -m etl pun`)
 does not rebuild the offers: it starts from a copy of the active DB, updates
 `pun`, refreshes `stato`, and goes through the same atomic swap, so even this
-command never modifies the active DB in place.
+command never modifies the active DB in place. `pun` is the only command that
+downloads from the ARERA PLACET page and workbook; a failed link extraction or
+invalid workbook leaves the active DB unchanged.
 
 ## Parameters file
 

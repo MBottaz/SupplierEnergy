@@ -18,7 +18,7 @@ from etl.config import (
 from etl.download import HOST_AMMESSI
 from etl.lock import ETLInCorso, blocco_etl
 from etl.output import errore
-from etl.pun import URL_PUN
+from etl.pun import URL_PAGINA_PLACET
 from etl.tempo import oggi
 
 #: Codice di uscita quando un'altra esecuzione tiene il lock ETL.
@@ -65,8 +65,12 @@ def main(
         help="cartella dei raw datati (default: $OFFERTE_RAW_DIR o runtime).",
     )
     sorgente = pun.add_mutually_exclusive_group()
-    sorgente.add_argument("--file", default=None, help="CSV dei prezzi storici già scaricato")
-    sorgente.add_argument("--url", default=None, help=f"default: {URL_PUN}")
+    sorgente.add_argument("--file", default=None, help="file del PUN già scaricato (.xlsx o .csv)")
+    sorgente.add_argument(
+        "--url",
+        default=None,
+        help=f"URL diretto del file PUN (.xlsx o .csv); default: {URL_PAGINA_PLACET}",
+    )
 
     opzioni = parser.parse_args(argomenti)
     try:

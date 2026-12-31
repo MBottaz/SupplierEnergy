@@ -1,4 +1,4 @@
-"""PUN mensile: lettura del CSV dei prezzi storici, caricamento idempotente."""
+"""PUN mensile: lettura del workbook PLACET e del CSV storico, caricamento idempotente."""
 
 from __future__ import annotations
 
@@ -17,9 +17,15 @@ from etl.pun import (
     nome_file_raw,
     righe_del_db,
     serie_mensile,
+    url_placet_da_pagina,
 )
 
 FIXTURE = Path(__file__).parent / "fixtures" / "pun_storico_estratto.csv"
+FIXTURE_PLACET = Path(__file__).parent / "fixtures" / "pun_placet_estratto.xlsx"
+LINK_PLACET = (
+    '<a href="/fileadmin/allegati/consumatori/offerte_placet/'
+    '11-26_pubblicazione_prezzo_PLACET_EEL.xlsx">valori precedenti</a>'
+)
 
 
 def _scrivi(percorso: Path, contenuto: str, *, codifica: str = "cp1252") -> Path:
@@ -156,7 +162,87 @@ def test_caricamento_si_accumula_a_un_altra_serie(tmp_path: Path) -> None:
 def test_serie_mensile_e_nome_file_raw() -> None:
     assert serie_mensile("PUN_MENSILE")
     assert not serie_mensile("PUN_GIORNALIERO")
-    assert nome_file_raw("2026-10-21") == "PO_Prezzi_Storici_20261021.csv"
+    assert nome_file_raw("2026-10-21") == "ARERA_PUN_PLACET_20261021.xlsx"
+    assert nome_file_raw("2026-10-21", estensione=".csv") == "ARERA_PUN_PLACET_20261021.csv"
+
+
+def test_legge_il_workbook_placet_multifoglio_e_normalizza_il_mese() -> None:
+    lettura = leggi_pun(FIXTURE_PLACET)
+    assert [riga.data for riga in lettura.righe] == [
+        "2021-06-01",
+        "2024-12-01",
+        "2025-01-01",
+        "2026-11-01",
+    ]
+    assert [riga.valore_eur_mwh for riga in lettura.righe] == [
+        Decimal("111.783"),
+        Decimal("134.255"),
+        Decimal("143.028"),
+        Decimal("248.848"),
+    ]
+    assert {riga.serie for riga in lettura.righe} == {SERIE}
+    assert lettura.n_scartate == 0
+
+
+def test_workbook_placet_ignora_biorario_e_rifiuta_formati_rotti(tmp_path: Path) -> None:
+    def xlsx(righe_foglio1: list[list[str]]) -> Path:
+        import io
+        import zipfile
+        from xml.sax.saxutils import escape
+
+        corpo = "".join(
+            f'<row r="{n}">'
+            + "".join(
+                f'<c r="{chr(65 + i)}{n}" t="inlineStr"><is><t>{escape(v)}</t></is></c>'
+                for i, v in enumerate(riga)
+                if v
+            )
+            + "</row>"
+            for n, riga in enumerate(righe_foglio1, start=1)
+        )
+        foglio = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            f"<sheetData>{corpo}</sheetData></worksheet>"
+        )
+        dati = io.BytesIO()
+        with zipfile.ZipFile(dati, "w") as archivio:
+            archivio.writestr("xl/workbook.xml", "<workbook/>")
+            archivio.writestr("xl/worksheets/sheet1.xml", foglio)
+        percorso = tmp_path / "test.xlsx"
+        percorso.write_bytes(dati.getvalue())
+        return percorso
+
+    intestazione = ["", "P_INGM monorario (€/kWh)", "Media mensile"]
+    duplicato = xlsx(
+        [
+            intestazione,
+            ["", "45658", "0.143028"],
+            ["", "45658", "0.150361"],
+        ]
+    )
+    with pytest.raises(ValueError, match="periodo duplicato"):
+        leggi_pun(duplicato)
+
+    senza_tabella = xlsx([["", "P_INGM biorario (€/kWh)", "F1"], ["", "45658", "0.15"]])
+    with pytest.raises(ValueError, match="senza valori mensili"):
+        leggi_pun(senza_tabella)
+
+    data_rotta = xlsx([intestazione, ["", "non-data", "0.143028"]])
+    with pytest.raises(ValueError, match="periodo non valido"):
+        leggi_pun(data_rotta)
+
+
+def test_url_placet_estratto_dalla_pagina() -> None:
+    html = f"<html>{LINK_PLACET}</html>"
+    assert url_placet_da_pagina(html) == (
+        "https://www.arera.it/fileadmin/allegati/consumatori/offerte_placet/"
+        "11-26_pubblicazione_prezzo_PLACET_EEL.xlsx"
+    )
+    with pytest.raises(ValueError, match="trovato 0 volte"):
+        url_placet_da_pagina("<html>niente link</html>")
+    with pytest.raises(ValueError, match="trovato 2 volte"):
+        url_placet_da_pagina(LINK_PLACET + LINK_PLACET.replace("11-26", "12-26"))
 
 
 def test_leggi_pun_non_modifica_il_db(tmp_path: Path) -> None:

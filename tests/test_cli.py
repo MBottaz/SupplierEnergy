@@ -15,13 +15,22 @@ import pytest
 
 from etl.__main__ import main, url_parametri
 from etl.fornitori import URL_PAGINA
-from etl.pun import nome_file_raw
+from etl.pun import URL_PAGINA_PLACET, nome_file_raw
 from etl.tempo import oggi
 
 FIXTURE = Path(__file__).parent / "fixtures" / "offerta_estratto.xml"
 CSV = Path(__file__).parent / "fixtures" / "PO_Parametri_Mercato_Libero_E_20261014.csv"
 PUN = Path(__file__).parent / "fixtures" / "pun_storico_estratto.csv"
+PUN_PLACET = Path(__file__).parent / "fixtures" / "pun_placet_estratto.xlsx"
 FORNITORI = Path(__file__).parent / "fixtures" / "arera_venditori_estratto.zip"
+PAGINA_PLACET = (
+    b'<a href="/fileadmin/allegati/consumatori/offerte_placet/'
+    b'11-26_pubblicazione_prezzo_PLACET_EEL.xlsx">valori precedenti</a>'
+)
+URL_PLACET = (
+    "https://www.arera.it/fileadmin/allegati/consumatori/offerte_placet/"
+    "11-26_pubblicazione_prezzo_PLACET_EEL.xlsx"
+)
 PAGINA_FORNITORI = (
     b'<a href="/fileadmin/ricercaoperatori/export-mercato-vend31_12_2026_09_35_02.zip">Scarica</a>'
 )
@@ -491,19 +500,51 @@ def test_pun_carica_da_file_locale_e_non_duplica(
         assert conn.execute("SELECT count(*) FROM pun").fetchone() == (4,)
 
 
-def test_pun_scarica_e_salva_il_raw(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_pun_scarica_placet_e_salva_il_raw(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     db = tmp_path / "offerte.db"
     raw = tmp_path / "raw"
-    contenuto = PUN.read_bytes()
+    contenuto = PUN_PLACET.read_bytes()
+    apri, richieste = rete_per_url({URL_PAGINA_PLACET: PAGINA_PLACET, URL_PLACET: contenuto})
 
-    assert main(["pun", "--db", str(db), "--raw-dir", str(raw)], apri=rete_finta(contenuto)) == 0
+    assert main(["pun", "--db", str(db), "--raw-dir", str(raw)], apri=apri) == 0
 
     esito = _output(capsys)
     assert esito["esito"] == "ok"
     assert esito["n_righe"] == 4
+    assert esito["prima"] == "2021-06-01"
+    assert esito["ultima"] == "2026-11-01"
     assert esito["sha256"] == hashlib.sha256(contenuto).hexdigest()
+    assert richieste == [URL_PAGINA_PLACET, URL_PLACET]
     assert (raw / oggi() / nome_file_raw(oggi())).read_bytes() == contenuto
     assert esito["sorgente"] == str(raw / oggi() / nome_file_raw(oggi()))
+
+
+def test_pun_scarica_un_csv_diretto_con_url(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    db = tmp_path / "offerte.db"
+    raw = tmp_path / "raw"
+    contenuto = PUN.read_bytes()
+    url = "https://www.arera.it/fileadmin/allegati/consumatori/offerte_placet/pun.csv"
+
+    argomenti = ["pun", "--db", str(db), "--raw-dir", str(raw), "--url", url]
+    assert main(argomenti, apri=rete_finta(contenuto)) == 0
+
+    esito = _output(capsys)
+    assert esito["esito"] == "ok"
+    assert esito["n_righe"] == 4
+    nome = nome_file_raw(oggi(), estensione=".csv")
+    assert (raw / oggi() / nome).read_bytes() == contenuto
+
+
+def test_pun_pagina_placet_senza_link(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    apri, _ = rete_per_url({URL_PAGINA_PLACET: b"<html>nessun link</html>"})
+
+    assert main(["pun", "--db", str(tmp_path / "offerte.db")], apri=apri) == 1
+    errore = json.loads(capsys.readouterr().err)
+    assert errore["codice"] == "fonte_pun_non_valida"
 
 
 def test_pun_file_non_valido(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:

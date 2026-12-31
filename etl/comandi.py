@@ -23,7 +23,7 @@ from etl.fornitori import URL_PAGINA as URL_PAGINA_FORNITORI
 from etl.fornitori import nome_file_raw as nome_file_fornitori
 from etl.fornitori import url_export_da_pagina
 from etl.output import errore, stampa, stampa_esecuzione
-from etl.pun import URL_PUN, nome_file_raw
+from etl.pun import URL_PAGINA_PLACET, nome_file_raw, url_placet_da_pagina
 from etl.storico import ultimo_run
 from etl.tempo import oggi
 
@@ -202,13 +202,18 @@ def comando_pun(
     percorso: str | Path | None = file
     sha256 = None
     if percorso is None:
-        url_scaricato = url or URL_PUN
         try:
+            url_scaricato = (
+                url
+                if url is not None
+                else url_placet_da_pagina(scarica_testo(URL_PAGINA_PLACET, apri=apri))
+            )
+            estensione = ".xlsx" if url_scaricato.lower().endswith(".xlsx") else ".csv"
             scaricato = scarica_file(
                 url_scaricato,
                 cartella_raw=raw_dir,
                 giorno=oggi(),
-                nome_file=nome_file_raw(oggi()),
+                nome_file=nome_file_raw(oggi(), estensione=estensione),
                 apri=apri,
             )
         except UrlNonAmmesso:
@@ -217,6 +222,8 @@ def comando_pun(
             return errore("download_troppo_grande")
         except DownloadFallito:
             return errore("download_fallito")
+        except ValueError:
+            return errore("fonte_pun_non_valida")
         assert scaricato.percorso is not None
         percorso, sha256 = scaricato.percorso, scaricato.sha256
 

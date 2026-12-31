@@ -75,8 +75,9 @@ The same `offerte.db` built by the ETL; restrictions live in
 - **No `extra_json` clutter:** `offerte_attive` is a flat table with one column
   per decision field, so `.json` and `.csv` exports carry no raw `extra_json`
   column; raw XML paths stay in the hidden `offerta`/`componente` tables.
-- Source cited in the metadata, on the homepage and in `/guide.md`: *Portale
-  Offerte (Acquirente Unico), sezione Open data*.
+- Source cited in the metadata, on the homepage, in `/guide.md` and in
+  `stato.fonte`: *Portale Offerte (Acquirente Unico), sezione Open data*, with
+  the monthly PUN attributed to ARERA PLACET under CC BY-SA 4.0.
 
 Canned queries and FTS text search are deliberately out: table filters cover the
 need.

@@ -19,7 +19,7 @@ from etl.tempo import oggi
 from etl.zone import PROVINCE, REGIONI
 
 #: Attribuzione obbligatoria dei dati open data (docs/open_questions.md).
-FONTE = "Portale Offerte (Acquirente Unico), sezione Open data"
+FONTE = "Portale Offerte (Acquirente Unico), sezione Open data; PUN: ARERA (PLACET), CC BY-SA 4.0"
 
 _PERCORSI_ZONA = {
     "REGIONE": "offerta/ZoneOfferta/REGIONE",
