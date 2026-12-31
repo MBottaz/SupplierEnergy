@@ -4,7 +4,7 @@ Permanent rules for any agent working in this repository. The documentation inde
 
 ## Scope
 
-Pipeline that downloads the Italian free-market electricity offers (XML), the regulated parameters (CSV) and the PUN, normalizes them into a single SQLite file, and exposes it read-only to AI agents through the MCP server only. A CLI, if any, is a local debug adapter and never an agent entry point.
+Pipeline that downloads the Italian free-market electricity offers (XML), the regulated parameters (CSV) and the PUN, normalizes them into a single SQLite file, and exposes it read-only to AI agents. A CLI, if any, is a local debug adapter and never an agent entry point. The output should be two web pages: a datasette page that displays just the data and other essential information and an home page that explains to humans what the service is briefly and gives agents the instructions for querying the datasette page via the url.
 
 ## Rules
 
