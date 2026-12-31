@@ -1,5 +1,12 @@
 # Monthly PUN from the ARERA PLACET workbook
 
+Done: 2026-12-31 (commit 413ed0a)
+Outcome: `python -m etl pun` reads the current ARERA PLACET workbook link, parses
+both xlsx sheets with the standard library (`zip` + XML) and loads `PUN_MENSILE`
+through the latest published month (2026-11 checked); the legacy "Prezzi storici"
+CSV remains accepted via `--file`/`--url`; Q1 is removed from
+`docs/open_questions.md` and attribution updated to ARERA (PLACET), CC BY-SA 4.0.
+
 Depends on: —
 Open questions: Q1
 
