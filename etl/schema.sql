@@ -69,6 +69,47 @@ CREATE TABLE IF NOT EXISTS condizione (
 CREATE INDEX IF NOT EXISTS idx_condizione_offerta
     ON condizione (piva, cod_offerta);
 
+-- Sconti: una riga per ogni blocco <Sconto>, così i campi di blocchi diversi
+-- non si mescolano in liste parallele.
+CREATE TABLE IF NOT EXISTS sconto (
+    piva                       TEXT NOT NULL,
+    cod_offerta                TEXT NOT NULL,
+    posizione                  INTEGER NOT NULL,
+    nome                       TEXT,
+    descrizione                TEXT,
+    validita                   TEXT,
+    iva_sconto                 TEXT,
+    condizione_applicazione    TEXT,
+    condizione_descrizione     TEXT,
+    periodo_durata             TEXT,
+    periodo_mese_validita      TEXT,
+    periodo_valido_fino        TEXT,
+    extra_json                 TEXT,
+    PRIMARY KEY (piva, cod_offerta, posizione),
+    FOREIGN KEY (piva, cod_offerta) REFERENCES offerta (piva, cod_offerta)
+        ON DELETE CASCADE,
+    CHECK (extra_json IS NULL OR json_valid(extra_json))
+);
+
+-- Fasce di prezzo di uno sconto: una riga per <PrezziSconto>.
+CREATE TABLE IF NOT EXISTS sconto_prezzo (
+    piva               TEXT NOT NULL,
+    cod_offerta        TEXT NOT NULL,
+    sconto_posizione   INTEGER NOT NULL,
+    posizione          INTEGER NOT NULL,
+    tipologia          TEXT,
+    unita_misura       TEXT,
+    prezzo             REAL,
+    valido_da          TEXT,
+    valido_fino        TEXT,
+    extra_json         TEXT,
+    PRIMARY KEY (piva, cod_offerta, sconto_posizione, posizione),
+    FOREIGN KEY (piva, cod_offerta, sconto_posizione)
+        REFERENCES sconto (piva, cod_offerta, posizione)
+        ON DELETE CASCADE,
+    CHECK (extra_json IS NULL OR json_valid(extra_json))
+);
+
 -- Tabelle di decodifica dei codici del tracciato (dominio → codice → descrizione).
 CREATE TABLE IF NOT EXISTS codifica (
     dominio     TEXT NOT NULL,

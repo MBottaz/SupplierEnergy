@@ -12,6 +12,7 @@ colonna.
 from __future__ import annotations
 
 from collections import Counter
+from decimal import Decimal
 from pathlib import Path
 from xml.etree.ElementTree import fromstring
 
@@ -178,10 +179,6 @@ def test_valore_singolo_resta_una_lista_per_i_campi_ripetuti() -> None:
         ("offerta/ComponentiRegolate/CODICE", "01"),
         ("offerta/CaratteristicheOfferta/POTENZA_MAX", "6"),
         ("offerta/CaratteristicheOfferta/CONSUMO_MIN", "0"),
-        ("offerta/Sconto/NOME", "Sconto web"),
-        ("offerta/Sconto/PrezziSconto/PREZZO", "30"),
-        ("offerta/Sconto/Condizione/CONDIZIONE_APPLICAZIONE", "01"),
-        ("offerta/Sconto/PeriodoValidita/DURATA", "12"),
         ("offerta/ZoneOfferta/REGIONE", "12"),
         ("offerta/ZoneOfferta/COMUNE", "058091"),
         ("offerta/ProdottiServiziAggiuntivi/NOME", "Assistenza"),
@@ -194,6 +191,63 @@ def test_percorsi_noti_senza_colonna_non_sono_sconosciuti(percorso: str, valore:
     offerta = _offerta(_annida(percorso.removeprefix("offerta/"), valore))
     assert offerta.extra[percorso] == valore
     assert offerta.percorsi_sconosciuti == set()
+
+
+def test_sconto_e_un_blocco_strutturato_con_i_suoi_prezzi() -> None:
+    offerta = _offerta(
+        "<Sconto>"
+        "<NOME>Sconto web</NOME>"
+        "<DESCRIZIONE>Primo sconto</DESCRIZIONE>"
+        "<VALIDITA>01</VALIDITA>"
+        "<IVA_SCONTO>01</IVA_SCONTO>"
+        "<Condizione><CONDIZIONE_APPLICAZIONE>01</CONDIZIONE_APPLICAZIONE></Condizione>"
+        "<PeriodoValidita><DURATA>12</DURATA></PeriodoValidita>"
+        "<PrezziSconto><TIPOLOGIA>01</TIPOLOGIA><UNITA_MISURA>01</UNITA_MISURA>"
+        "<PREZZO>6</PREZZO></PrezziSconto>"
+        "<PrezziSconto><TIPOLOGIA>01</TIPOLOGIA><UNITA_MISURA>01</UNITA_MISURA>"
+        "<PREZZO>3</PREZZO></PrezziSconto>"
+        "</Sconto>"
+        "<Sconto>"
+        "<NOME>Secondo sconto</NOME>"
+        "<CODICE_COMPONENTE_FASCIA>11</CODICE_COMPONENTE_FASCIA>"
+        "<PrezziSconto><TIPOLOGIA>03</TIPOLOGIA><UNITA_MISURA>06</UNITA_MISURA>"
+        "<PREZZO>5</PREZZO><VALIDO_DA>0</VALIDO_DA><VALIDO_FINO>100</VALIDO_FINO>"
+        "</PrezziSconto>"
+        "</Sconto>"
+    )
+    assert len(offerta.sconti) == 2
+    primo, secondo = offerta.sconti
+    assert primo.campi["nome"] == "Sconto web"
+    assert primo.campi["descrizione"] == "Primo sconto"
+    assert primo.campi["condizione_applicazione"] == "01"
+    assert primo.campi["periodo_durata"] == "12"
+    assert [prezzo.campi for prezzo in primo.prezzi] == [
+        {"tipologia": "01", "unita_misura": "01", "prezzo": Decimal("6")},
+        {"tipologia": "01", "unita_misura": "01", "prezzo": Decimal("3")},
+    ]
+    assert secondo.campi["nome"] == "Secondo sconto"
+    assert secondo.prezzi[0].campi["valido_fino"] == "100"
+    assert secondo.extra["offerta/Sconto/CODICE_COMPONENTE_FASCIA"] == "11"
+    assert not any(chiave.startswith("offerta/Sconto/") for chiave in offerta.extra)
+    assert offerta.percorsi_sconosciuti == set()
+
+
+def test_sconto_conserva_percorsi_sconosciuti_nel_blocco() -> None:
+    offerta = _offerta(
+        "<Sconto><NOME>X</NOME><NOVITA>valore</NOVITA>"
+        "<PrezziSconto><PREZZO>1</PREZZO><ALTRO>extra</ALTRO></PrezziSconto>"
+        "</Sconto>"
+    )
+    assert len(offerta.sconti) == 1
+    sconto = offerta.sconti[0]
+    assert sconto.campi["nome"] == "X"
+    assert sconto.extra["offerta/Sconto/NOVITA"] == "valore"
+    assert sconto.prezzi[0].campi["prezzo"] == Decimal("1")
+    assert sconto.prezzi[0].extra["offerta/Sconto/PrezziSconto/ALTRO"] == "extra"
+    assert offerta.percorsi_sconosciuti == {
+        "offerta/Sconto/NOVITA",
+        "offerta/Sconto/PrezziSconto/ALTRO",
+    }
 
 
 @pytest.mark.parametrize(

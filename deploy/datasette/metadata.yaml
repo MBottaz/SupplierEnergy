@@ -37,6 +37,12 @@ databases:
       condizione:
         hidden: true
         description: Condizioni contrattuali delle offerte.
+      sconto:
+        hidden: true
+        description: Blocchi di sconto delle offerte (una riga per blocco).
+      sconto_prezzo:
+        hidden: true
+        description: Fasce di prezzo degli sconti (una riga per PrezziSconto).
       codifica:
         hidden: true
         description: Dizionario dei codici ufficiali del Portale Offerte.

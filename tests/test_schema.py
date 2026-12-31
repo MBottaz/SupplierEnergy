@@ -45,6 +45,33 @@ COLONNE_ATTESE: dict[str, tuple[str, ...]] = {
         "extra_json",
     ),
     "condizione": ("piva", "cod_offerta", "tipologia", "descrizione", "limitante"),
+    "sconto": (
+        "piva",
+        "cod_offerta",
+        "posizione",
+        "nome",
+        "descrizione",
+        "validita",
+        "iva_sconto",
+        "condizione_applicazione",
+        "condizione_descrizione",
+        "periodo_durata",
+        "periodo_mese_validita",
+        "periodo_valido_fino",
+        "extra_json",
+    ),
+    "sconto_prezzo": (
+        "piva",
+        "cod_offerta",
+        "sconto_posizione",
+        "posizione",
+        "tipologia",
+        "unita_misura",
+        "prezzo",
+        "valido_da",
+        "valido_fino",
+        "extra_json",
+    ),
     "codifica": ("dominio", "codice", "descrizione"),
     "fornitore": ("piva", "ragione_sociale"),
     "parametro": ("nome", "valore", "descrizione", "riferimento"),
@@ -136,6 +163,8 @@ def test_chiavi_primarie(conn: sqlite3.Connection) -> None:
     assert chiavi["etl_run"] == ("id",)
     assert chiavi["componente"] == ()
     assert chiavi["condizione"] == ()
+    assert chiavi["sconto"] == ("piva", "cod_offerta", "posizione")
+    assert chiavi["sconto_prezzo"] == ("piva", "cod_offerta", "sconto_posizione", "posizione")
     assert chiavi["offerte_attive"] == ("piva", "cod_offerta")
     assert chiavi["stato"] == ("snapshot_date",)
 
@@ -165,3 +194,27 @@ def test_apri_db_e_ricreabile(tmp_path: Path) -> None:
     apri_db(percorso).close()
     apri_db(percorso).close()  # idempotente: nessun errore la seconda volta
     assert percorso.exists()
+
+
+def test_sconto_prezzo_cascade_sull_offerta(conn: sqlite3.Connection) -> None:
+    conn.execute(
+        "INSERT INTO offerta (piva, cod_offerta, snapshot_date) VALUES ('1', 'x', '2026-10-14')"
+    )
+    conn.execute(
+        "INSERT INTO sconto (piva, cod_offerta, posizione, nome) VALUES ('1', 'x', 1, 'Sconto')"
+    )
+    conn.execute(
+        "INSERT INTO sconto_prezzo (piva, cod_offerta, sconto_posizione, posizione, prezzo)"
+        " VALUES ('1', 'x', 1, 1, 6.0)"
+    )
+    conn.execute("DELETE FROM offerta WHERE piva = '1' AND cod_offerta = 'x'")
+    assert conn.execute("SELECT count(*) FROM sconto").fetchone()[0] == 0
+    assert conn.execute("SELECT count(*) FROM sconto_prezzo").fetchone()[0] == 0
+
+
+def test_sconto_prezzo_orfano_rifiutato(conn: sqlite3.Connection) -> None:
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(
+            "INSERT INTO sconto_prezzo (piva, cod_offerta, sconto_posizione, posizione)"
+            " VALUES ('1', 'x', 1, 1)"
+        )

@@ -40,10 +40,6 @@ Cards in `docs/todo/` link to the `Q…` and `TD…` ids below.
   (`docs/architecture/deployment.md`).
 - **TD3. Deployments and updates are manual** (`git pull`, build, `up -d`):
   deliberate, no auto-deploy polling. See `todo/operations-runbook.md`.
-- **TD6. `Sconto/*` is stored as parallel lists.** `extra_json` keeps each
-  discount field as its own list, and in 55 offers the lists have different
-  lengths: pairing the fields of one discount by index is lossy. Structured
-  discount blocks are needed before applying discounts.
 
 ## Verified sources and facts
 

@@ -71,6 +71,21 @@ _CAMPI: dict[str, tuple[str, str]] = {
     "offerta/CondizioniContrattuali/TIPOLOGIA_CONDIZIONE": ("tipologia", TESTO),
     "offerta/CondizioniContrattuali/DESCRIZIONE": ("descrizione", TESTO),
     "offerta/CondizioniContrattuali/LIMITANTE": ("limitante", TESTO),
+    # Sconto (blocco strutturato: una riga per blocco, prezzi in tabella figlia)
+    "offerta/Sconto/NOME": ("nome", TESTO),
+    "offerta/Sconto/DESCRIZIONE": ("descrizione", TESTO),
+    "offerta/Sconto/VALIDITA": ("validita", TESTO),
+    "offerta/Sconto/IVA_SCONTO": ("iva_sconto", TESTO),
+    "offerta/Sconto/Condizione/CONDIZIONE_APPLICAZIONE": ("condizione_applicazione", TESTO),
+    "offerta/Sconto/Condizione/DESCRIZIONE_CONDIZIONE": ("condizione_descrizione", TESTO),
+    "offerta/Sconto/PeriodoValidita/DURATA": ("periodo_durata", TESTO),
+    "offerta/Sconto/PeriodoValidita/MESE_VALIDITA": ("periodo_mese_validita", TESTO),
+    "offerta/Sconto/PeriodoValidita/VALIDO_FINO": ("periodo_valido_fino", TESTO),
+    "offerta/Sconto/PrezziSconto/TIPOLOGIA": ("tipologia", TESTO),
+    "offerta/Sconto/PrezziSconto/UNITA_MISURA": ("unita_misura", TESTO),
+    "offerta/Sconto/PrezziSconto/PREZZO": ("prezzo", PREZZO),
+    "offerta/Sconto/PrezziSconto/VALIDO_DA": ("valido_da", TESTO),
+    "offerta/Sconto/PrezziSconto/VALIDO_FINO": ("valido_fino", TESTO),
 }
 
 #: Percorsi che possono ripetersi nella stessa offerta → colonna che prende il
@@ -111,21 +126,7 @@ _EXTRA_NOTI: frozenset[str] = frozenset(
         "offerta/CaratteristicheOfferta/CONSUMO_MAX",
         "offerta/CaratteristicheOfferta/POTENZA_MIN",
         "offerta/CaratteristicheOfferta/POTENZA_MAX",
-        "offerta/Sconto/NOME",
-        "offerta/Sconto/DESCRIZIONE",
-        "offerta/Sconto/VALIDITA",
-        "offerta/Sconto/IVA_SCONTO",
         "offerta/Sconto/CODICE_COMPONENTE_FASCIA",
-        "offerta/Sconto/Condizione/CONDIZIONE_APPLICAZIONE",
-        "offerta/Sconto/Condizione/DESCRIZIONE_CONDIZIONE",
-        "offerta/Sconto/PeriodoValidita/DURATA",
-        "offerta/Sconto/PeriodoValidita/MESE_VALIDITA",
-        "offerta/Sconto/PeriodoValidita/VALIDO_FINO",
-        "offerta/Sconto/PrezziSconto/PREZZO",
-        "offerta/Sconto/PrezziSconto/TIPOLOGIA",
-        "offerta/Sconto/PrezziSconto/UNITA_MISURA",
-        "offerta/Sconto/PrezziSconto/VALIDO_DA",
-        "offerta/Sconto/PrezziSconto/VALIDO_FINO",
         "offerta/ZoneOfferta/REGIONE",
         "offerta/ZoneOfferta/PROVINCIA",
         "offerta/ZoneOfferta/COMUNE",
@@ -174,12 +175,30 @@ class Condizione:
 
 
 @dataclass
+class PrezzoSconto:
+    """Una fascia di prezzo di uno sconto (`sconto_prezzo`)."""
+
+    campi: dict[str, Any] = field(default_factory=dict)
+    extra: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
+class Sconto:
+    """Un blocco `<Sconto>` con il suo elenco di prezzi (`sconto`)."""
+
+    campi: dict[str, Any] = field(default_factory=dict)
+    prezzi: list[PrezzoSconto] = field(default_factory=list)
+    extra: dict[str, Any] = field(default_factory=dict)
+
+
+@dataclass
 class Offerta:
     """Un'offerta normalizzata, pronta per il caricamento."""
 
     campi: dict[str, Any] = field(default_factory=dict)
     componenti: list[Componente] = field(default_factory=list)
     condizioni: list[Condizione] = field(default_factory=list)
+    sconti: list[Sconto] = field(default_factory=list)
     extra: dict[str, Any] = field(default_factory=dict)
     percorsi_sconosciuti: set[str] = field(default_factory=set)
 
@@ -220,6 +239,7 @@ def parse_offerta(elemento: Element) -> Offerta:
     radice = _Record()
     componenti: list[Componente] = []
     condizioni: list[_Record] = []
+    sconti: list[Sconto] = []
     sconosciuti: set[str] = set()
 
     _attributi(elemento, "offerta", radice, sconosciuti)
@@ -232,6 +252,8 @@ def parse_offerta(elemento: Element) -> Offerta:
             condizione = _Record()
             _sottoalbero(figlio, percorso, condizione, sconosciuti)
             condizioni.append(condizione)
+        elif tag == "Sconto":
+            sconti.append(_sconto(figlio, sconosciuti))
         else:
             _sottoalbero(figlio, percorso, radice, sconosciuti)
 
@@ -246,6 +268,7 @@ def parse_offerta(elemento: Element) -> Offerta:
         campi=radice.campi,
         componenti=componenti,
         condizioni=[Condizione(campi=record.campi) for record in condizioni],
+        sconti=sconti,
         extra=extra,
         percorsi_sconosciuti=sconosciuti,
     )
@@ -273,6 +296,24 @@ def _componenti(elemento: Element, sconosciuti: set[str]) -> list[Componente]:
         )
         for riga in righe
     ]
+
+
+def _sconto(elemento: Element, sconosciuti: set[str]) -> Sconto:
+    """Un blocco `<Sconto>` con i suoi `<PrezziSconto>` separati."""
+    base = "offerta/Sconto"
+    record = _Record()
+    prezzi: list[PrezzoSconto] = []
+    _attributi(elemento, base, record, sconosciuti)
+    for figlio in elemento:
+        tag = _tag(figlio)
+        percorso = f"{base}/{tag}"
+        if tag == "PrezziSconto":
+            prezzo = _Record()
+            _sottoalbero(figlio, percorso, prezzo, sconosciuti)
+            prezzi.append(PrezzoSconto(campi=prezzo.campi, extra=prezzo.extra))
+        else:
+            _sottoalbero(figlio, percorso, record, sconosciuti)
+    return Sconto(campi=record.campi, prezzi=prezzi, extra=record.extra)
 
 
 def _sottoalbero(nodo: Element, percorso: str, record: _Record, sconosciuti: set[str]) -> None:

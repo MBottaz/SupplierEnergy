@@ -218,6 +218,8 @@ def test_metadati_datasette_pubblicano_tabelle_decisionali() -> None:
         "offerta",
         "componente",
         "condizione",
+        "sconto",
+        "sconto_prezzo",
         "codifica",
         "fornitore",
         "parametro",

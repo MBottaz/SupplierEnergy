@@ -2,7 +2,7 @@
 
 The batch process that turns the four public sources into `offerte.db`. Tables
 and columns: `database.md`. Image, Compose service, timer and lock: see
-`deployment.md`. Facts about the real XML: `../reference/xml-validation-2026-10-14.md`.
+`deployment.md`. Facts about the real XML: `../reference/xml-validation-2026-12-31.md`.
 
 ## Sources (URLs verified, never invented)
 
@@ -48,7 +48,7 @@ The full XML is never read by an agent. The parser:
    is counted in `etl_run.percorsi_sconosciuti`; it never fails the load;
 4. is validated on real data with aggregate SQL queries on the DB (unknown
    paths, distinct code values, repeated elements, empty fields, date range,
-   duplicates); the summary is in `../reference/xml-validation-2026-10-14.md`.
+   duplicates); the summary is in `../reference/xml-validation-2026-12-31.md`.
 
 ## Normalization
 

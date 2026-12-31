@@ -68,8 +68,8 @@ The same `offerte.db` built by the ETL; restrictions live in
 - **Hidden from the index:** the raw tables `offerta`, `componente`,
   `condizione`, `codifica`, `fornitore`, `parametro`, `pun` (`hidden: true`).
   They remain reachable at their direct URL, and `parametro` carries a short
-  description
-  noting that values are published as-is because the CSV carries no units.
+  description noting that values are published as-is because the CSV carries no
+  units; the new discount tables `sconto` and `sconto_prezzo` are hidden too.
 - **Denied:** `etl_run` (operational internals) via `allow: false` in the
   metadata → `403` on the direct URL.
 - **No `extra_json` clutter:** `offerte_attive` is a flat table with one column

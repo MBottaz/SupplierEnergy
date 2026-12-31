@@ -4,7 +4,7 @@ Reference for the SQLite artifact (`offerte.db`): what every table is for, what
 every column means and which values it can take, and how the tables relate to
 each other. The schema source of truth is `etl/schema.sql`; how the tables are
 populated: `etl.md`; the observed distributions of the real load:
-`../reference/xml-validation-2026-10-14.md`.
+`../reference/xml-validation-2026-12-31.md`.
 
 Counts quoted here come from the snapshot in `build/offerte.db`
 (`snapshot_date = 2026-12-22`, 3,543 offers, 344 sellers). They are examples, not
@@ -17,7 +17,7 @@ of one file:
 
 | Group | Tables | Source |
 | --- | --- | --- |
-| Offers | `offerta`, `componente`, `condizione` | the offers XML (`PO_Offerte_E_MLIBERO_*.xml`, electricity free market) |
+| Offers | `offerta`, `componente`, `condizione`, `sconto`, `sconto_prezzo` | the offers XML (`PO_Offerte_E_MLIBERO_*.xml`, electricity free market) |
 | Decodings | `codifica` | the official track (PDF/tables published by Acquirente Unico for the SII), copied by hand in `etl/codifiche.py` |
 | Seller names | `fornitore` | the ARERA "Ricerca operatori" export of free-market electricity sellers (§8) |
 | Regulated values | `parametro` | the CSV `PO_Parametri_Mercato_Libero_E_AAAAMMGG.csv` |
@@ -43,10 +43,19 @@ by `AUTOINCREMENT` on `etl_run.id` and must be ignored.
    │                             │          │ ON DELETE CASCADE             │
    │                             │ 1      N │                               │
    │                             ├─────────►├───────────────────────────────┤
-   └─────────────────────────────┘          │ condizione                    │
-                │                           │ FK (piva, cod_offerta)        │
-                │                           │ ON DELETE CASCADE             │
-                │ lookup by                  └───────────────────────────────┘
+   │                             │          │ condizione                    │
+   │                             │          │ FK (piva, cod_offerta)        │
+   │                             │          │ ON DELETE CASCADE             │
+   │                             │ 1      N │                               │
+   │                             ├─────────►├───────────────────────────────┤
+   │                             │          │ sconto                        │
+   │                             │          │ PK (piva, cod_offerta, pos.)  │
+   │                             │          │ ON DELETE CASCADE             │
+   │                             │ 1      N │                               │
+   │                             │          ├───────────────────────────────┤
+   │                             │          │ sconto_prezzo                 │
+   └─────────────────────────────┘          │ FK → sconto, ON DELETE CASCADE│
+                │                           └───────────────────────────────┘
                 │ (domain = column name, code = column value)
                 ▼
    ┌─────────────────────────────┐
@@ -72,18 +81,22 @@ by `AUTOINCREMENT` on `etl_run.id` and must be ignored.
         derived by the ETL from the tables above; no FK
 ```
 
-Three facts follow from the map:
+Four facts follow from the map:
 
-1. **`offerta` is the only entity**; `componente` and `condizione` are its
-   children and have no meaning without it. The composite key `(piva,
-   cod_offerta)` is what identifies an offer across the three tables.
+1. **`offerta` is the only entity**; `componente`, `condizione`, `sconto` and
+   `sconto_prezzo` are its children and have no meaning without it. The
+   composite key `(piva, cod_offerta)` identifies an offer across the offer
+   tables.
 2. **`codifica`, `fornitore`, `parametro`, `pun` are reference data**: they are
    not linked by foreign keys, because they describe *codes*, *seller names* and
    *time periods*, not offers. `codifica` is joined textually: the `dominio`
    value equals the column name (e.g. `dominio = 'tipo_offerta'` decodes
    `offerta.tipo_offerta`). `fornitore` is looked up by `piva`; a VAT number
    missing from the export simply has no row, so the name is `NULL`.
-3. **`etl_run` is a log, not an entity**: it records *how* the current file was
+3. **`sconto` and `sconto_prezzo` are offer children** like `componente` and
+   `condizione`: `sconto` belongs to one offer and `sconto_prezzo` to one
+   discount block, both cascade-deleted with the offer (§5b).
+4. **`etl_run` is a log, not an entity**: it records *how* the current file was
    produced, not *what* is inside it. `offerte_attive` and `stato` are derived
    convenience tables rebuilt with the same atomic swap.
 
@@ -165,6 +178,30 @@ Cardinality in the current load: 1 to 30 components per offer (mode 4). Indexes:
 Cardinality: 1 to 12 conditions per offer (mode 1). Index:
 `idx_condizione_offerta(piva, cod_offerta)`.
 
+## 5b. `sconto` and `sconto_prezzo` — structured discounts
+
+Discounts are blocks, not flattened parallel lists. Each `<Sconto>` block is one
+row in `sconto` (ordered by `posizione`); each `<PrezziSconto>` inside it is one
+row in `sconto_prezzo` (ordered by `posizione` within its block). Both tables
+cascade-delete with the offer, so the loader can simply replace an offer's rows
+on reload.
+
+| Table | Column | Null | Meaning |
+| --- | --- | --- | --- |
+| `sconto` | `piva`, `cod_offerta`, `posizione` | no | Composite key and 1-based block order |
+| `sconto` | `nome`, `descrizione` | yes | Seller text (untrusted) |
+| `sconto` | `validita`, `iva_sconto` | yes | Track codes as in the XML |
+| `sconto` | `condizione_applicazione`, `condizione_descrizione` | yes | From `<Condizione>` |
+| `sconto` | `periodo_durata`, `periodo_mese_validita`, `periodo_valido_fino` | yes | From `<PeriodoValidita>` |
+| `sconto` | `extra_json` | yes | Block-level paths without a column (e.g. repeated `CODICE_COMPONENTE_FASCIA`) or unknown paths |
+| `sconto_prezzo` | `piva`, `cod_offerta`, `sconto_posizione`, `posizione` | no | Composite key: offer, block and 1-based tier order |
+| `sconto_prezzo` | `tipologia`, `unita_misura`, `valido_da`, `valido_fino` | yes | Track codes/bounds as in the XML |
+| `sconto_prezzo` | `prezzo` | yes | Discount price in the unit of `unita_misura` |
+| `sconto_prezzo` | `extra_json` | yes | Tier-level paths without a column or unknown paths |
+
+`offerte_attive.sconto_presente` is `1` when at least one `sconto` row exists
+for the offer; discounts are flagged, not subtracted.
+
 ## 6. `codifica` — the code dictionary
 
 `PK (dominio, codice)`; `descrizione` is `NOT NULL`. The `dominio` is the name of
@@ -224,10 +261,12 @@ Most frequent keys in the current load of `offerta` (all 3,543 offers have
 `extra_json` non-null because of the first three): `TipoPrezzo/TIPOLOGIA_FASCE`,
 `MetodoPagamento/MODALITA_PAGAMENTO`, `Dispacciamento/TIPO_DISPACCIAMENTO`,
 `Dispacciamento/NOME`, `DettaglioOfferta/TIPOLOGIA_ATT_CONTR`,
-`ModalitaAttivazione/MODALITA`, `DOMESTICO_RESIDENTE`, `Sconto/*` (948 offers),
+`ModalitaAttivazione/MODALITA`, `DOMESTICO_RESIDENTE`,
 `ZoneOfferta/REGIONE|PROVINCIA|COMUNE`, `CaratteristicheOfferta/CONSUMO_MIN|MAX`
 and `POTENZA_MIN|MAX`, `ProdottiServiziAggiuntivi/*`, `ComponentiRegolate/CODICE`,
 `RiferimentiPrezzoEnergia/COEFFICIENTE`, `OffertaDual/OFFERTE_CONGIUNTE_GAS`.
+Discount fields are not in `offerta.extra_json`: they are in `sconto` and
+`sconto_prezzo` (§5b).
 
 Query it with SQLite's JSON functions, never by substring matching:
 
@@ -358,7 +397,7 @@ with `Decimal`:
 | `una_tantum_eur` | REAL | Standard € one-off sum; null when absent |
 | `modalita_pagamento` | TEXT | Decoded first `modalita_pagamento` |
 | `ambito_geografico` | TEXT | `Nazionale` when `ZoneOfferta` is absent, otherwise a decoded summary: regions and provinces by ISTAT name (`etl/zone.py`), comuni as a count and their province names |
-| `sconto_presente` | INTEGER | `1` if `extra_json` contains any `Sconto/*` path, else `0`; discounts are not subtracted |
+| `sconto_presente` | INTEGER | `1` if the offer has at least one row in `sconto`, else `0`; discounts are not subtracted |
 | `tipo_dispacciamento` | TEXT | Decoded first `tipo_dispacciamento` |
 | `domestico_residente` | TEXT | Decoded `DettaglioOfferta/DOMESTICO_RESIDENTE` (`Domestico Residente`, `Domestico NON Residente`, `Tutte`), from track v5.0 §7 |
 | `data_fine` | TEXT | ISO 8601 validity end from `offerta`; null = no expiry |
@@ -477,5 +516,5 @@ sqlite3 build/offerte.db \
 
 The aggregate validation of the loaded XML (unknown paths, repeats, empty
 fields, duplicates, dates) is kept in
-`../reference/xml-validation-2026-10-14.md` and must be regenerated when the
+`../reference/xml-validation-2026-12-31.md` and must be regenerated when the
 parser or the schema changes.

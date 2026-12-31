@@ -64,6 +64,35 @@ COLONNE_COMPONENTE = (
 
 COLONNE_CONDIZIONE = ("piva", "cod_offerta", "tipologia", "descrizione", "limitante")
 
+COLONNE_SCONTO = (
+    "piva",
+    "cod_offerta",
+    "posizione",
+    "nome",
+    "descrizione",
+    "validita",
+    "iva_sconto",
+    "condizione_applicazione",
+    "condizione_descrizione",
+    "periodo_durata",
+    "periodo_mese_validita",
+    "periodo_valido_fino",
+    "extra_json",
+)
+
+COLONNE_SCONTO_PREZZO = (
+    "piva",
+    "cod_offerta",
+    "sconto_posizione",
+    "posizione",
+    "tipologia",
+    "unita_misura",
+    "prezzo",
+    "valido_da",
+    "valido_fino",
+    "extra_json",
+)
+
 
 @dataclass(frozen=True)
 class EsitoCaricamento:
@@ -137,6 +166,7 @@ def _salva_offerta(conn: sqlite3.Connection, offerta: Offerta, *, snapshot_date:
 
     _sostituisci_righe(conn, "componente", piva, cod_offerta)
     _sostituisci_righe(conn, "condizione", piva, cod_offerta)
+    _sostituisci_righe(conn, "sconto", piva, cod_offerta)
 
     valori: dict[str, Any] = dict.fromkeys(COLONNE_OFFERTA)
     for colonna in COLONNE_OFFERTA:
@@ -167,6 +197,40 @@ def _salva_offerta(conn: sqlite3.Connection, offerta: Offerta, *, snapshot_date:
             for condizione in offerta.condizioni
         ],
     )
+    righe_sconto: list[tuple[Any, ...]] = []
+    righe_prezzo: list[tuple[Any, ...]] = []
+    for posizione, sconto in enumerate(offerta.sconti, start=1):
+        righe_sconto.append(
+            _ordina(
+                COLONNE_SCONTO,
+                {
+                    **dict.fromkeys(COLONNE_SCONTO),
+                    **sconto.campi,
+                    "piva": piva,
+                    "cod_offerta": cod_offerta,
+                    "posizione": posizione,
+                    "extra_json": json_extra(sconto.extra),
+                },
+            )
+        )
+        for posizione_prezzo, prezzo in enumerate(sconto.prezzi, start=1):
+            righe_prezzo.append(
+                _ordina(
+                    COLONNE_SCONTO_PREZZO,
+                    {
+                        **dict.fromkeys(COLONNE_SCONTO_PREZZO),
+                        **prezzo.campi,
+                        "piva": piva,
+                        "cod_offerta": cod_offerta,
+                        "sconto_posizione": posizione,
+                        "posizione": posizione_prezzo,
+                        "prezzo": _real(prezzo.campi.get("prezzo")),
+                        "extra_json": json_extra(prezzo.extra),
+                    },
+                )
+            )
+    conn.executemany(_insert("sconto", COLONNE_SCONTO), righe_sconto)
+    conn.executemany(_insert("sconto_prezzo", COLONNE_SCONTO_PREZZO), righe_prezzo)
 
 
 def _riga_componente(componente: Componente, piva: str, cod_offerta: str) -> tuple[Any, ...]:

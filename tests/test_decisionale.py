@@ -278,6 +278,7 @@ def test_sconto_presente(conn: sqlite3.Connection) -> None:
 
     assert _riga(conn, "SCONTO1")["sconto_presente"] == 1
     assert _riga(conn, "NOSCONTO1")["sconto_presente"] == 0
+    assert conn.execute("SELECT count(*) FROM sconto").fetchone()[0] == 1
 
 
 def test_offerte_scadute_escluse_e_state_conteggio(conn: sqlite3.Connection) -> None:

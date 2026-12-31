@@ -76,7 +76,9 @@ _SQL_OFFERTE = """
 SELECT o.piva, o.cod_offerta, o.nome, f.ragione_sociale AS nome_fornitore,
        o.url_offerta, o.url_sito, o.tipo_cliente, o.tipo_offerta,
        o.durata, o.data_fine, o.modalita_pagamento, o.tipo_dispacciamento,
-       o.idx_prezzo_energia, o.extra_json, o.snapshot_date
+       o.idx_prezzo_energia, o.extra_json, o.snapshot_date,
+       (SELECT count(*) FROM sconto AS s
+        WHERE s.piva = o.piva AND s.cod_offerta = o.cod_offerta) AS n_sconti
 FROM offerta AS o
 LEFT JOIN fornitore AS f ON f.piva = o.piva
 WHERE o.data_fine IS NULL OR substr(o.data_fine, 1, 10) >= ?
@@ -169,7 +171,7 @@ def _riga_offerta(
         "coeff_indice": _coeff_indice(extra),
         "modalita_pagamento": etichetta("modalita_pagamento", riga["modalita_pagamento"]),
         "ambito_geografico": _ambito_geografico(extra),
-        "sconto_presente": _sconto_presente(extra),
+        "sconto_presente": 1 if riga["n_sconti"] else 0,
         "tipo_dispacciamento": etichetta("tipo_dispacciamento", riga["tipo_dispacciamento"]),
         "domestico_residente": etichetta(
             "domestico_residente",
@@ -235,10 +237,6 @@ def _ambito_geografico(extra: dict[str, Any]) -> str:
             riepilogo += " (" + ", ".join(province_comuni) + ")"
         parti.append(riepilogo)
     return "; ".join(parti)
-
-
-def _sconto_presente(extra: dict[str, Any]) -> int:
-    return int(any(chiave.startswith("offerta/Sconto/") for chiave in extra))
 
 
 def _coeff_indice(extra: dict[str, Any]) -> float:

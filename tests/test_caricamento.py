@@ -183,3 +183,51 @@ def test_offerta_senza_chiave_viene_scartata(conn: sqlite3.Connection) -> None:
     assert esito.n_offerte == 0
     assert esito.offerte_scartate == 1
     assert _conta(conn, "offerta") == 0
+
+
+def test_sconto_e_prezzi_strutturati_con_ricaricamento(conn: sqlite3.Connection) -> None:
+    def xml(sconti: str) -> bytes:
+        return (
+            "<ListaOfferteMercatoLibero><offerta>"
+            "<IdentificativiOfferta><PIVA_UTENTE>1</PIVA_UTENTE>"
+            "<COD_OFFERTA>X</COD_OFFERTA></IdentificativiOfferta>"
+            f"{sconti}</offerta></ListaOfferteMercatoLibero>"
+        ).encode()
+
+    primo = (
+        "<Sconto><NOME>Primo</NOME><VALIDITA>01</VALIDITA>"
+        "<PrezziSconto><TIPOLOGIA>01</TIPOLOGIA><UNITA_MISURA>01</UNITA_MISURA>"
+        "<PREZZO>6</PREZZO></PrezziSconto>"
+        "<PrezziSconto><TIPOLOGIA>01</TIPOLOGIA><UNITA_MISURA>01</UNITA_MISURA>"
+        "<PREZZO>3</PREZZO></PrezziSconto>"
+        "</Sconto>"
+        "<Sconto><NOME>Secondo</NOME><VALIDITA>02</VALIDITA>"
+        "<PrezziSconto><TIPOLOGIA>03</TIPOLOGIA><UNITA_MISURA>06</UNITA_MISURA>"
+        "<PREZZO>5</PREZZO></PrezziSconto>"
+        "</Sconto>"
+    )
+    carica_offerte(io.BytesIO(xml(primo)), conn, snapshot_date=SNAPSHOT)
+    sconti = conn.execute(
+        "SELECT posizione, nome, validita FROM sconto ORDER BY posizione"
+    ).fetchall()
+    assert [(r["posizione"], r["nome"], r["validita"]) for r in sconti] == [
+        (1, "Primo", "01"),
+        (2, "Secondo", "02"),
+    ]
+    prezzi = conn.execute(
+        "SELECT sconto_posizione, posizione, prezzo FROM sconto_prezzo"
+        " ORDER BY sconto_posizione, posizione"
+    ).fetchall()
+    assert [(r["sconto_posizione"], r["posizione"], r["prezzo"]) for r in prezzi] == [
+        (1, 1, 6.0),
+        (1, 2, 3.0),
+        (2, 1, 5.0),
+    ]
+
+    carica_offerte(
+        io.BytesIO(xml("<Sconto><NOME>Unico</NOME><VALIDITA>01</VALIDITA></Sconto>")),
+        conn,
+        snapshot_date=SNAPSHOT,
+    )
+    assert [r["nome"] for r in conn.execute("SELECT nome FROM sconto")] == ["Unico"]
+    assert _conta(conn, "sconto_prezzo") == 0
