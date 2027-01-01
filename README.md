@@ -33,7 +33,7 @@ stays active for local smoke tests and browsing.
 | --- | --- |
 | `etl/` | Download, XML parsing, parameters, ARERA seller names and PUN loading, schema, decision tables, validation, atomic swap. Entry point: `python -m etl`. |
 | `tests/` | Unit and integration tests, including XML security, ETL swap and library contracts. |
-| `deploy/` | Compose overrides, `caddy/`, `datasette/`, `systemd/` units. |
+| `deploy/` | Compose overrides, `caddy/`, `datasette/`, `systemd/` units, `aggiorna-vps.sh` production update. |
 | `docs/` | Everything about the current state of the project. Start from `docs/index.md`. |
 | `data/` | Parameter CSV snapshot used by local commands and as manual fallback. |
 | `build/`, `raw/` | Generated database and dated downloads (ignored by Git). |
@@ -78,6 +78,8 @@ docker compose up -d offerte-datasette caddy  # with the production override: su
 ```
 
 Datasette reloads itself after an atomic database swap; no restart is required.
+On the VPS, `./deploy/aggiorna-vps.sh` runs pull, build, restart, ETL and
+verification in one command.
 
 Production adds `COMPOSE_FILE=compose.yml:deploy/compose.prod.yml` (Datasette at
 `/offerteEE` in a pinned container, Caddy as the only public ingress, local

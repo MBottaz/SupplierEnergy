@@ -330,7 +330,20 @@ The Datasette port `8001` is bound to host loopback only and is never opened in
 the firewall: `/offerteEE` reaches it through Caddy. The UFW rules above stay as
 they are (SSH plus 80/443 for Let's Encrypt and TLS).
 
-Update after a new commit (deployments are manual by design: no auto-deploy polling):
+Update after a new commit (deployments are manual by design: no auto-deploy polling).
+`deploy/aggiorna-vps.sh` runs the whole sequence from the production clone in
+one command:
+
+```bash
+./deploy/aggiorna-vps.sh
+```
+
+It does `git pull --ff-only`, `docker compose build`, `docker compose build
+caddy`, `docker compose up -d offerte-datasette caddy`, `docker compose --profile
+etl run --rm offerte-etl` (a failed ETL is a warning: the database stays on the
+previous snapshot), warns if an installed systemd unit differs from
+`deploy/systemd/`, and verifies Datasette on loopback and the homepage through
+Caddy. The same steps by hand:
 
 ```bash
 git pull
