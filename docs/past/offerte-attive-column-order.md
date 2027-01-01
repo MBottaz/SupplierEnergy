@@ -1,5 +1,9 @@
 # Reorder `offerte_attive` columns and sort by supplier
 
+Done: 2027-01-01 (commit ef9f891)
+Outcome: `offerte_attive` now puts human-facing columns first, adds the supplier
+index and sorts Datasette by `nome_fornitore`; `just check` passes.
+
 Depends on: —
 Open questions: —
 
