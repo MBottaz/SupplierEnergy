@@ -13,7 +13,7 @@ Each concept is described in exactly one file — read only what your task needs
 | Data sources, parser, normalization, parameters, ETL run | `architecture/etl.md` |
 | The public surface: homepage and `/offerteEE` (Datasette) | `architecture/web.md` |
 | Configuration, Docker image, Compose, systemd timer, runbook | `architecture/deployment.md` |
-| Aggregate facts about the real XML (generated snapshot) | `reference/xml-validation-2026-10-14.md` |
+| Aggregate facts about the real XML (generated snapshots) | `reference/xml-validation-2026-12-31.md`, `reference/xml-validation-2026-10-14.md` |
 | Unresolved codes, formulas, terms of use (`Q…`), accepted debt (`TD…`) | `open_questions.md` |
 | What to do next, highest priority first | `todo/index.md` |
 | What has been done (archived cards) | `past/` |

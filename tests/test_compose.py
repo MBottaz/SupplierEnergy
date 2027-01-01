@@ -155,8 +155,13 @@ def test_offerte_overview_italiana_con_filtri_and_e_scorrimento() -> None:
     footer = (DATASETTE / "templates" / "_footer.html").read_text(encoding="utf-8")
     css = (DATASETTE / "static" / "offerte.css").read_text(encoding="utf-8")
 
-    # Intro italiana con fonte, frase dinamica e limiti in linguaggio piano.
+    # Intro italiana con fonte, frase dinamica identica alla homepage e limiti
+    # in linguaggio piano.
     assert "Portale Offerte (Acquirente Unico), sezione Open data" in template
+    assert (
+        "Questo sito include le {{ n_offerte_attive }} offerte attive pubblicate da ARERA "
+        "sul Portale Offerte, con snapshot al {{ snapshot_date }}."
+    ) in template
     assert "snapshot_date" in template
     assert "n_offerte_attive" in template
     assert "non sono verificati" in template
@@ -177,6 +182,10 @@ def test_offerte_overview_italiana_con_filtri_and_e_scorrimento() -> None:
     assert "Next page" not in template
     assert "Pagina successiva" in template
     assert "50 offerte per pagina" in template
+    # Nessun chrome inglese di Datasette (breadcrumb "home", colonna "Link").
+    assert "{% block nav %}{% endblock %}" in template
+    assert "column.name != 'Link'" in template
+    assert "cell.column != 'Link'" in template
     # data_fine grezza in ISO e tutte le colonne di prezzo (o nessuna).
     assert "cell.column == 'data_fine'" in template
     assert "overflow-x: auto" in css

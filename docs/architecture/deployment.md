@@ -208,12 +208,13 @@ Verify that it works, without waiting for 05:00:
 sudo systemctl start offerte-etl.service         # manual fire, same command line as the timer
 journalctl -u offerte-etl.service -n 50          # ETL JSON output
 systemctl show offerte-etl.service -p Result     # success
-curl -fsS 'http://127.0.0.1:8001/offerte/etl_run.json?_size=1'   # Datasette serves the new run
+curl -fsS 'http://127.0.0.1:8001/offerte/stato.json'   # Datasette serves the new snapshot
 ```
 
-The last `etl_run` row must match the run just started; wait one poll interval
-of `serve.py` if the restart is still in progress. A run refused by the lock
-shows `Result=exit-code` and `etl_in_corso` in the journal: nothing to fix.
+The `snapshot_date` and `n_offerte_attive` in `stato.json` must match the run
+just started; wait one poll interval of `serve.py` if the restart is still in
+progress. A run refused by the lock shows `Result=exit-code` and
+`etl_in_corso` in the journal: nothing to fix.
 
 To change the time or the frequency, edit `OnCalendar=` in the timer, reinstall
 it as above and check the result with `systemd-analyze calendar
@@ -249,7 +250,7 @@ just etl-pun              # optional: monthly PUN
 just datasette-locale    # docker compose -f compose.yml -f deploy/compose.local.yml up -d offerte-datasette
 
 # 3. verify (in another shell)
-curl -fsS 'http://127.0.0.1:8001/offerte/etl_run.json?_size=1'
+curl -fsS 'http://127.0.0.1:8001/offerte/stato.json'
 ```
 
 The `compose.local.yml` override bind-mounts `build/` for both services, runs

@@ -33,11 +33,11 @@ etl-fixture:
 # Carica i dati reali dal raw locale (XML completo + CSV dei parametri).
 etl-reale:
     uv run python -m etl locale --db build/offerte.db \
-        --raw raw/2026-10-14/PO_Offerte_E_MLIBERO_20261014.xml \
-        --parametri data/PO_Parametri_Mercato_Libero_E_20261014.csv \
-        --snapshot 2026-10-14
+        --raw raw/2026-10-25/PO_Offerte_E_MLIBERO_20261025.xml \
+        --parametri raw/2026-10-25/PO_Parametri_Mercato_Libero_E_20261025.csv \
+        --snapshot 2026-10-25
 
-# Scarica l'XML e il CSV dei parametri del giorno e carica il DB (usa la rete).
+# Scarica l'XML, il CSV dei parametri e l'export venditori del giorno e carica il DB (usa la rete).
 etl-scarica:
     uv run python -m etl scarica --db build/offerte.db --raw-dir raw
 

@@ -17,9 +17,9 @@ snapshot sentence from `stato`, the Markdown guide for AI agents at
 uv sync                 # locked environment
 just check              # lint, format, types, tests
 just etl-fixture        # load the checked-in fixture into build/offerte.db
-just etl-scarica        # or: download the current XML and load it
+just etl-scarica        # or: download the current sources and load them
 just datasette-locale
-curl -fsS 'http://127.0.0.1:8001/offerte/etl_run.json?_size=1'
+curl -fsS 'http://127.0.0.1:8001/offerte/stato.json'
 ```
 
 Requirements: Python 3.11+, [`uv`](https://docs.astral.sh/uv/),
@@ -44,8 +44,8 @@ stays active for local smoke tests and browsing.
 | --- | --- |
 | `just check` | Lint, format check, type check, tests — the single verification command |
 | `just etl-fixture` | Load the checked-in fixture into `build/offerte.db` |
-| `just etl-reale` | Load an already downloaded full XML from `raw/2026-10-14/` |
-| `just etl-scarica` | Download the current XML and parameters CSV and load the DB (network) |
+| `just etl-reale` | Load an already downloaded full XML from `raw/2026-10-25/` |
+| `just etl-scarica` | Download the current XML, parameters CSV and seller export and load the DB (network) |
 | `just etl-pun` / `just etl-pun-file FILE` | Update the monthly PUN series only |
 | `just datasette-locale` | Serve `build/offerte.db` with Datasette on `127.0.0.1:8001` |
 
