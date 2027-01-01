@@ -1,5 +1,10 @@
 # Revise `/guide.md` in Italian with JSON-only examples and no limits
 
+Done: 2027-01-01 (commit 7f369f4)
+Outcome: `deploy/caddy/guide.md` is Italian-only, documents every
+`offerte_attive`/`stato` column in order with units and `null`, uses JSON-only
+examples without technical limits; `just check` passes.
+
 Depends on: offerte-attive-column-order, json-only-query-surface
 Open questions: —
 
