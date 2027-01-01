@@ -1,5 +1,11 @@
 # End-to-end UX verification and docs alignment
 
+Done: 2027-01-01 (commit a4f64d4)
+Outcome: verified all four UX surfaces against Datasette 0.65.7 with the
+production entrypoint (Docker/Caddy unavailable here; Caddy contracts checked
+statically); removed leftover English chrome and aligned the snapshot sentence,
+schema counts, table lists and 403 checks in the architecture docs and README.
+
 Depends on: agent-guide-italian-revision, landing-page-minimal, datasette-offerte-overview-ui
 Open questions: —
 
