@@ -57,6 +57,13 @@ JSON is the only advertised machine format. The renderer in
 query metadata or human descriptions; pagination remains available through the
 HTTP `Link` header.
 
+The HTML table plugin `deploy/datasette/plugins/offerte_attive.py` adds two
+hooks for `offerte_attive`: `render_cell` on `nome` renders a safe link
+(display fallback `nome` → `nome_fornitore` → `cod_offerta`, target fallback
+`url_offerta` → `url_sito`, only `http`/`https` schemes, seller text escaped)
+without affecting JSON; `extra_template_vars` exposes the live `snapshot_date`
+(date only) and `n_offerte_attive` from `stato` to the table template.
+
 Other posture: DB mounted read-only, no authentication, per-IP rate limiting at
 Caddy on `/offerteEE/*`, seller text stays HTML-escaped by default (no raw-HTML
 plugins), no consumption data in logs. The container runs as UID `1002` and GID

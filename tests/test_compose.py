@@ -127,6 +127,7 @@ def test_datasette_nega_sql_libera_e_tabelle_operative() -> None:
     assert '"--plugins-dir"' in script
     assert 'Path(__file__).with_name("plugins")' in script
     assert (DATASETTE / "plugins" / "json_only.py").is_file()
+    assert (DATASETTE / "plugins" / "offerte_attive.py").is_file()
 
 
 def test_caddy_instrada_offerte_con_prefisso_rimosso() -> None:
