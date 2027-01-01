@@ -5,6 +5,5 @@ AI agents and humans. Simplifications come first. One card per markdown file in
 this folder; each file appears exactly once. Move completed cards to
 `docs/past/` (`../AGENTS.md`).
 
-1. [datasette-offerte-plugin](datasette-offerte-plugin.md) — add minimal Datasette plugin for safe offer-name links/fallbacks and live `stato` intro variables.
-2. [datasette-offerte-overview-ui](datasette-offerte-overview-ui.md) — add minimal Italian Offerte Overview templates, AND filter bar, responsive horizontal scroll and price-set check.
-3. [ux-end-to-end-verification](ux-end-to-end-verification.md) — verify all four UX components end-to-end and align architecture docs and `README.md`.
+1. [datasette-offerte-overview-ui](datasette-offerte-overview-ui.md) — add minimal Italian Offerte Overview templates, AND filter bar, responsive horizontal scroll and price-set check.
+2. [ux-end-to-end-verification](ux-end-to-end-verification.md) — verify all four UX components end-to-end and align architecture docs and `README.md`.

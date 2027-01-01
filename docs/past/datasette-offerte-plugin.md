@@ -1,5 +1,10 @@
 # Add minimal Datasette plugin for offer links and live `stato` intro
 
+Done: 2027-01-01 (commit 21691ae)
+Outcome: `offerte_attive.py` loads via `--plugins-dir` and adds escaped
+`nome` links with display/URL fallbacks and live `snapshot_date` /
+`n_offerte_attive` template variables from `stato`; `just check` passes.
+
 Depends on: offerte-attive-column-order
 Open questions: —
 
