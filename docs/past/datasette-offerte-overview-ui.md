@@ -1,5 +1,10 @@
 # Style Offerte Overview in Italian with AND filters and horizontal scroll
 
+Done: 2027-01-01 (commit b7c8562)
+Outcome: minimal Italian Offerte Overview template, AND filter bar, horizontal
+scroll and Caddy redirect to `/offerteEE/offerte/offerte_attive`; `just check`
+passes.
+
 Depends on: offerte-attive-column-order, json-only-query-surface, datasette-offerte-plugin
 Open questions: —
 
