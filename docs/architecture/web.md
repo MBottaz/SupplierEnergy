@@ -16,8 +16,8 @@ The homepage is the index; `/offerteEE` is the table to query.
 |---|---|
 | `https://energia.firewrks.net/` | Minimal Italian homepage served by Caddy from `deploy/caddy/index.html`: what the service is, the live `stato` snapshot sentence, direct links to `/offerteEE` and `/guide.md`, the sources and the `firewrks.net` project link; two colours, two body links, no contact email. |
 | `https://energia.firewrks.net/guide.md` | Public Italian Markdown guide for AI agents served by Caddy from `deploy/caddy/guide.md` (`text/markdown; charset=utf-8`): URL-parameter-only query surface, every `offerte_attive`/`stato` column in order with decoded values, units and `null` meaning, decoded filter values, variable-vs-fixed comparison formula, ready JSON-only URL examples, attribution and caveats; no technical limits. |
-| `https://energia.firewrks.net/offerteEE` | Caddy `302` to `/offerteEE/offerte/offerte_attive?_facet=tipo_cliente&_facet=tipo_offerta&_facet=struttura_fasce&_facet=ambito_geografico`. This is the clean URL to share: the flat decision table with the useful facets already on. |
-| `https://energia.firewrks.net/offerteEE/offerte/offerte_attive?...` | The table itself, queryable via URL: `?_facet=tipo_offerta`, `?tipo_offerta__exact=Fisso` column filters, sorting, pagination and `.../offerte_attive.json`. JSON responses are lists of row objects containing only decision fields. |
+| `https://energia.firewrks.net/offerteEE` | Caddy `302` to `/offerteEE/offerte/offerte_attive`. This is the clean URL to share: the Italian Offerte Overview with the simple AND filter bar. |
+| `https://energia.firewrks.net/offerteEE/offerte/offerte_attive?...` | The table itself, queryable via URL: `?tipo_cliente__exact=Domestico&tipo_offerta__exact=Fisso&ambito_geografico__contains=Lombardia` column filters, sorting, manual 50-row pagination and `.../offerte_attive.json`. JSON responses are lists of row objects containing only decision fields. |
 | `https://energia.firewrks.net/offerteEE/offerte/stato.json` | One-row JSON list with freshness and reference fields: snapshot date, active-offer count, latest monthly PUN and `lambda_perdite`. |
 | `https://energia.firewrks.net/offerteEE/offerte/<raw-table>` | The raw tables (`offerta`, `componente`, `condizione`, `codifica`, `fornitore`, `pun`, `parametro`): hidden from the index and metadata listings, reachable at their direct URL. |
 
@@ -64,6 +64,19 @@ hooks for `offerte_attive`: `render_cell` on `nome` renders a safe link
 without affecting JSON; `extra_template_vars` exposes the live `snapshot_date`
 (date only) and `n_offerte_attive` from `stato` to the table template.
 
+Minimal template and static overrides live in `deploy/datasette/templates/`
+(`table.html`, `_footer.html`) and `deploy/datasette/static/` (`offerte.css`),
+wired in `serve.py` with `--template-dir` and `--static offerte-static:...`
+(no fork of Datasette, no custom viewer). The Offerte Overview is in Italian:
+intro with source, live snapshot sentence and plain-language limits (seller
+texts unverified, regulated charges excluded, discounts not subtracted); an
+AND filter bar with fixed `tipo_cliente__exact` and `tipo_offerta__exact`
+dropdowns and a free-text `ambito_geografico__contains` input; manual 50-row
+pagination in Italian; and no CSV/download/SQL/facet links. The wide table
+scrolls horizontally on narrow screens, `data_fine` renders the stored ISO
+value, and all seven price columns are shown together whenever the table is
+rendered.
+
 Other posture: DB mounted read-only, no authentication, per-IP rate limiting at
 Caddy on `/offerteEE/*`, seller text stays HTML-escaped by default (no raw-HTML
 plugins), no consumption data in logs. The container runs as UID `1002` and GID
@@ -79,10 +92,10 @@ The same `offerte.db` built by the ETL; restrictions live in
   `/offerteEE`, sorted by `nome_fornitore`, with decoded prices, fixed
   charge, band structure, geographic scope and the official ARERA seller name
   (`nome_fornitore`, null when the VAT number is not in the export); and
-  `stato` — the one-row freshness/PUN/lambda reference table. The facets on
-  `tipo_cliente`,
-  `tipo_offerta`, `struttura_fasce`, `ambito_geografico` are set in the Caddy
-  redirect, because Datasette 0.65 has no per-table facet configuration.
+  `stato` — the one-row freshness/PUN/lambda reference table. Its HTML view uses
+  the Italian Offerte Overview template with the AND filter bar
+  (`tipo_cliente__exact`, `tipo_offerta__exact`,
+  `ambito_geografico__contains`); no facets are enabled.
 - **Hidden from the index:** the raw tables `offerta`, `componente`,
   `condizione`, `codifica`, `fornitore`, `parametro`, `pun` (`hidden: true`).
   They remain reachable at their direct URL, and `parametro` carries a short
@@ -125,13 +138,14 @@ entrypoint, settings and metadata as production.
 supervisor. Datasette 0.65 has **no configuration file**: its `--config` option
 is the deprecated `name:value` setting form, so all settings are `--setting`
 flags in `serve.py`. The same entrypoint loads `deploy/datasette/plugins/` with
-`--plugins-dir`; the JSON renderer delegates to Datasette with its data-only
+`--plugins-dir` and the minimal template/static overrides with `--template-dir`
+and `--static`; the JSON renderer delegates to Datasette with its data-only
 row-object shape.
 
 Caddy route order in `deploy/caddy/Caddyfile`:
 
 ```caddyfile
-redir /offerteEE "/offerteEE/offerte/offerte_attive?_facet=tipo_cliente&_facet=tipo_offerta&_facet=struttura_fasce&_facet=ambito_geografico" 302
+redir /offerteEE /offerteEE/offerte/offerte_attive 302
 
 handle_path /offerteEE/* {
 	rate_limit { zone datasette_per_ip { key {remote_host} events 60 window 1m } }

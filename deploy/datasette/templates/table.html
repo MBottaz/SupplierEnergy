@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+
+{% block title %}Offerte energia — mercato libero{% endblock %}
+
+{% block extra_head %}
+{{- super() -}}
+<link rel="stylesheet" href="{{ urls.path('offerte-static/offerte.css') }}">
+{% endblock %}
+
+{% block body_class %}table db-{{ database|to_css_class }} table-{{ table|to_css_class }}{% endblock %}
+
+{% block content %}
+<header class="offerte-intro">
+    <h1>Offerte energia — mercato libero</h1>
+    <p>
+        Dati: <strong>Portale Offerte (Acquirente Unico), sezione Open data</strong>;
+        PUN mensile da ARERA (PLACET), CC BY-SA 4.0.
+    </p>
+    {% if snapshot_date is defined and n_offerte_attive is defined %}
+    <p class="snapshot">
+        Istantanea del {{ snapshot_date }}: {{ n_offerte_attive }} offerte attive.
+    </p>
+    {% endif %}
+    <p class="limits">
+        I testi dei venditori non sono verificati; gli oneri regolati sono esclusi e
+        gli sconti non sono sottratti.
+    </p>
+</header>
+
+<form class="filters" action="{{ urls.table(database, table) }}" method="get">
+    <div class="filter-row">
+        <label for="tipo_cliente__exact">Tipo cliente</label>
+        <select id="tipo_cliente__exact" name="tipo_cliente__exact">
+            <option value="">Tutti</option>
+            {% set tipo_cliente = request.args.get('tipo_cliente__exact', '') %}
+            {% for valore in ('Domestico', 'Altri Usi') %}
+            <option value="{{ valore }}"{% if tipo_cliente == valore %} selected{% endif %}>{{ valore }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="filter-row">
+        <label for="tipo_offerta__exact">Tipo offerta</label>
+        <select id="tipo_offerta__exact" name="tipo_offerta__exact">
+            <option value="">Tutte</option>
+            {% set tipo_offerta = request.args.get('tipo_offerta__exact', '') %}
+            {% for valore in ('Fisso', 'Variabile', 'FLAT', 'Mista') %}
+            <option value="{{ valore }}"{% if tipo_offerta == valore %} selected{% endif %}>{{ valore }}</option>
+            {% endfor %}
+        </select>
+    </div>
+    <div class="filter-row">
+        <label for="ambito_geografico__contains">Area (regione o provincia)</label>
+        <input id="ambito_geografico__contains" type="text" name="ambito_geografico__contains"
+               value="{{ request.args.get('ambito_geografico__contains', '') }}">
+    </div>
+    <div class="filter-row">
+        <input type="submit" value="Filtra">
+    </div>
+</form>
+
+<p class="results-count">
+    {% if filtered_table_rows_count is defined and filtered_table_rows_count is not none %}
+    {{ filtered_table_rows_count }} offerte trovate.
+    {% endif %}
+    Fino a 50 offerte per pagina.
+</p>
+
+{% if display_rows %}
+<div class="table-wrapper">
+    <table class="rows-and-columns">
+        <thead>
+            <tr>
+                {% for column in display_columns %}
+                <th scope="col" class="col-{{ column.name|to_css_class }}">{{ column.name }}</th>
+                {% endfor %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for row in display_rows %}
+            <tr>
+                {% for cell in row %}
+                <td class="col-{{ cell.column|to_css_class }} type-{{ cell.value_type }}">
+                    {% if cell.column == 'data_fine' and cell.raw is not none %}{{ cell.raw }}{% else %}{{ cell.value }}{% endif %}
+                </td>
+                {% endfor %}
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="zero-results">Nessuna offerta trovata.</p>
+{% endif %}
+
+{% if next_url %}
+<p class="pagination"><a href="{{ next_url }}" rel="next">Pagina successiva</a></p>
+{% endif %}
+{% endblock %}

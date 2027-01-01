@@ -23,6 +23,8 @@ PORTA = os.environ.get("OFFERTE_DATASETTE_PORT", "8001")
 INTERVALLO = float(os.environ.get("OFFERTE_DATASETTE_POLL", "2"))
 METADATA = Path(__file__).with_name("metadata.yaml")
 PLUGINS = Path(__file__).with_name("plugins")
+TEMPLATES = Path(__file__).with_name("templates")
+STATIC = Path(__file__).with_name("static")
 
 COMANDO = [
     "datasette",
@@ -36,6 +38,10 @@ COMANDO = [
     str(METADATA),
     "--plugins-dir",
     str(PLUGINS),
+    "--template-dir",
+    str(TEMPLATES),
+    "--static",
+    f"offerte-static:{STATIC}",
     "--setting",
     "base_url",
     "/offerteEE/",

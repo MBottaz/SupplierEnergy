@@ -1,0 +1,61 @@
+/* Minimi ritocchi alla vista Offerte Overview (docs/architecture/web.md). */
+.offerte-intro {
+    max-width: 70rem;
+    margin-bottom: 1rem;
+}
+
+.offerte-intro .limits {
+    font-size: 0.9rem;
+}
+
+.filters {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    align-items: flex-end;
+    margin-bottom: 1rem;
+}
+
+.filter-row {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+}
+
+.results-count {
+    margin: 0.5rem 0;
+}
+
+.table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+}
+
+.table-wrapper table.rows-and-columns {
+    border-collapse: collapse;
+    white-space: nowrap;
+}
+
+.table-wrapper table.rows-and-columns th,
+.table-wrapper table.rows-and-columns td {
+    padding: 0.35rem 0.5rem;
+    text-align: left;
+    vertical-align: top;
+}
+
+.table-wrapper table.rows-and-columns td {
+    white-space: normal;
+    min-width: 8rem;
+}
+
+.pagination {
+    margin-top: 1rem;
+}
+
+@media (max-width: 576px) {
+    .filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}

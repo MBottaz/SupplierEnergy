@@ -128,6 +128,13 @@ def test_datasette_nega_sql_libera_e_tabelle_operative() -> None:
     assert 'Path(__file__).with_name("plugins")' in script
     assert (DATASETTE / "plugins" / "json_only.py").is_file()
     assert (DATASETTE / "plugins" / "offerte_attive.py").is_file()
+    assert '"--template-dir"' in script
+    assert 'Path(__file__).with_name("templates")' in script
+    assert '"--static"' in script
+    assert 'Path(__file__).with_name("static")' in script
+    assert (DATASETTE / "templates" / "table.html").is_file()
+    assert (DATASETTE / "templates" / "_footer.html").is_file()
+    assert (DATASETTE / "static" / "offerte.css").is_file()
 
 
 def test_caddy_instrada_offerte_con_prefisso_rimosso() -> None:
@@ -137,16 +144,44 @@ def test_caddy_instrada_offerte_con_prefisso_rimosso() -> None:
     # doppi (base_url). `redir` resta di primo livello: dentro `handle` Caddy
     # leggerebbe il primo argomento come matcher di percorso.
     assert "handle_path /offerteEE/*" in testo
-    assert 'redir /offerteEE "/offerteEE/offerte/offerte_attive?' in testo
-    for facet in (
-        "_facet=tipo_cliente",
-        "_facet=tipo_offerta",
-        "_facet=struttura_fasce",
-        "_facet=ambito_geografico",
-    ):
-        assert facet in testo
+    assert "redir /offerteEE /offerteEE/offerte/offerte_attive 302" in testo
+    assert "_facet=" not in testo
     assert "reverse_proxy 127.0.0.1:8001" in testo
     assert "/mcp" not in testo
+
+
+def test_offerte_overview_italiana_con_filtri_and_e_scorrimento() -> None:
+    template = (DATASETTE / "templates" / "table.html").read_text(encoding="utf-8")
+    footer = (DATASETTE / "templates" / "_footer.html").read_text(encoding="utf-8")
+    css = (DATASETTE / "static" / "offerte.css").read_text(encoding="utf-8")
+
+    # Intro italiana con fonte, frase dinamica e limiti in linguaggio piano.
+    assert "Portale Offerte (Acquirente Unico), sezione Open data" in template
+    assert "snapshot_date" in template
+    assert "n_offerte_attive" in template
+    assert "non sono verificati" in template
+    assert "oneri regolati sono esclusi" in template
+    assert "sconti non sono sottratti" in template
+    # Filtri AND fissi e testo libero per l'area geografica.
+    assert 'name="tipo_cliente__exact"' in template
+    assert 'name="tipo_offerta__exact"' in template
+    assert 'name="ambito_geografico__contains"' in template
+    for valore in ("Domestico", "Altri Usi", "Fisso", "Variabile", "FLAT", "Mista"):
+        assert valore in template
+    # Nessun clutter CSV/SQL/facet e paginazione manuale in italiano.
+    assert ".csv" not in template.lower()
+    assert "csv" not in footer.lower()
+    assert "Download" not in template
+    assert "View and edit SQL" not in template
+    assert "Advanced export" not in template
+    assert "Next page" not in template
+    assert "Pagina successiva" in template
+    assert "50 offerte per pagina" in template
+    # data_fine grezza in ISO e tutte le colonne di prezzo (o nessuna).
+    assert "cell.column == 'data_fine'" in template
+    assert "overflow-x: auto" in css
+    body = template.split("{% if display_rows %}", 1)[1]
+    assert "display_columns" in body
 
 
 def test_homepage_minimale_con_link_a_offerte_e_guida() -> None:

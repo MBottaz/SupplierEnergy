@@ -7,8 +7,9 @@ XML, parameters CSV), the ARERA seller-name export and the ARERA PLACET
 monthly PUN workbook.
 
 Public service: <https://energia.firewrks.net> (Italian homepage with the live
-snapshot sentence from `stato`, and the Markdown guide for AI agents at
-<https://energia.firewrks.net/guide.md>).
+snapshot sentence from `stato`, the Markdown guide for AI agents at
+<https://energia.firewrks.net/guide.md>, and the Italian Offerte Overview at
+<https://energia.firewrks.net/offerteEE> with its AND filter bar).
 
 ## Quick start
 
