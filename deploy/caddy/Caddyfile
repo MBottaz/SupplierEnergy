@@ -37,6 +37,14 @@
 		reverse_proxy 127.0.0.1:8001
 	}
 
+	# Snippet di stato non-DB scritto dall'ETL; usato solo dalla homepage
+	# tramite httpInclude, con rewrite fisso e senza esporre offerte.db.
+	handle /_stato {
+		root * /var/lib/offerte/stato
+		rewrite * /stato.txt
+		file_server
+	}
+
 	# Guida Markdown pubblica per gli agenti AI (docs/architecture/web.md §1).
 	handle /guide.md {
 		header Content-Type "text/markdown; charset=utf-8"
@@ -44,10 +52,11 @@
 	}
 
 	handle / {
+		templates
 		file_server
 	}
 
 	handle {
-		respond "Not found" 404
+		respond "Pagina non trovata" 404
 	}
 }

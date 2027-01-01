@@ -27,6 +27,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
     volumes:
       - ./deploy/caddy/Caddyfile:/etc/caddy/Caddyfile:ro,z
+      - offerte-stato:/var/lib/offerte/stato:ro
       - caddy-data:/data
       - caddy-config:/config
     depends_on:

@@ -14,7 +14,7 @@ The homepage is the index; `/offerteEE` is the table to query.
 
 | URL | What it is |
 |---|---|
-| `https://energia.firewrks.net/` | Minimal Italian homepage served by Caddy from `deploy/caddy/index.html`: what the service is, direct links to `/offerteEE` and `/guide.md`, the source citation and the contact. |
+| `https://energia.firewrks.net/` | Minimal Italian homepage served by Caddy from `deploy/caddy/index.html`: what the service is, the live `stato` snapshot sentence, direct links to `/offerteEE` and `/guide.md`, the sources and the `firewrks.net` project link; two colours, two body links, no contact email. |
 | `https://energia.firewrks.net/guide.md` | Public Italian Markdown guide for AI agents served by Caddy from `deploy/caddy/guide.md` (`text/markdown; charset=utf-8`): URL-parameter-only query surface, every `offerte_attive`/`stato` column in order with decoded values, units and `null` meaning, decoded filter values, variable-vs-fixed comparison formula, ready JSON-only URL examples, attribution and caveats; no technical limits. |
 | `https://energia.firewrks.net/offerteEE` | Caddy `302` to `/offerteEE/offerte/offerte_attive?_facet=tipo_cliente&_facet=tipo_offerta&_facet=struttura_fasce&_facet=ambito_geografico`. This is the clean URL to share: the flat decision table with the useful facets already on. |
 | `https://energia.firewrks.net/offerteEE/offerte/offerte_attive?...` | The table itself, queryable via URL: `?_facet=tipo_offerta`, `?tipo_offerta__exact=Fisso` column filters, sorting, pagination and `.../offerte_attive.json`. JSON responses are lists of row objects containing only decision fields. |
@@ -24,6 +24,13 @@ The homepage is the index; `/offerteEE` is the table to query.
 The redirect lives in Caddy, so no Datasette template override is needed for
 it. Datasette's own links stay under `/offerteEE` through the `base_url` setting. The database slug in the URL comes from the file name, so the ETL file
 must stay `offerte.db` (→ slug `offerte`).
+
+The homepage snapshot sentence is server-rendered: the ETL writes the non-DB
+`stato.txt` snippet atomically after each successful swap and Caddy templates
+include it through the internal `/_stato` route (fixed rewrite to `/stato.txt`
+in the `offerte-stato` volume, never `offerte.db` under the web root). The
+replaceable fields are `n_offerte_attive` and the ISO date-only `snapshot_date`
+from `stato`; Caddy returns an Italian 404 for unknown paths.
 
 ## 2. Free SQL: the explicit decision
 
@@ -124,12 +131,19 @@ handle_path /offerteEE/* {
 	reverse_proxy 127.0.0.1:8001
 }
 
+handle /_stato {
+	root * /var/lib/offerte/stato
+	rewrite * /stato.txt
+	file_server
+}
+
 handle /guide.md {
 	header Content-Type "text/markdown; charset=utf-8"
 	file_server
 }
 
 handle / {
+	templates
 	file_server
 }
 ```

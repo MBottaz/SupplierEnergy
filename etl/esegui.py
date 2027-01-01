@@ -27,8 +27,9 @@ from xml.etree.ElementTree import ParseError
 from defusedxml.common import DefusedXmlException
 
 from etl.caricamento import EsitoCaricamento, carica_offerte
+from etl.config import percorso_stato_da_ambiente
 from etl.db import apri_db
-from etl.decisionale import aggiorna_stato, materializza_decisionale
+from etl.decisionale import aggiorna_stato, frase_stato, materializza_decisionale
 from etl.fornitori import carica_fornitori
 from etl.pun import EsitoPun, carica_pun
 from etl.storico import (
@@ -38,7 +39,7 @@ from etl.storico import (
     registra_errore_in_uso,
     ultimo_run,
 )
-from etl.swap import swap
+from etl.swap import scrivi_snippet_stato, swap
 from etl.tempo import adesso, oggi
 from etl.validazione import (
     Blocco,
@@ -98,6 +99,7 @@ def esegui(
     n_parametri = 0
     n_fornitori = 0
     etl_run_id: int | None = None
+    frase: str | None = None
     try:
         try:
             copia_storico(conn, percorso_db)
@@ -132,6 +134,7 @@ def esegui(
                 percorsi=len(caricate.percorsi_sconosciuti),
                 note=note,
             )
+            frase = frase_stato(conn)
             conn.commit()
         except Blocco as blocco:
             codice, note = blocco.codice, list(blocco.note)
@@ -159,7 +162,9 @@ def esegui(
         )
         return EsitoEsecuzione(esito="errore", db=percorso_db, codice=codice, note=tuple(note))
 
+    assert frase is not None
     swap(percorso_db, nuovo)
+    scrivi_snippet_stato(percorso_stato_da_ambiente(percorso_db), frase)
     return EsitoEsecuzione(
         esito="ok",
         db=percorso_db,
@@ -204,10 +209,12 @@ def esegui_pun(percorso_pun: str | Path, *, db: str | Path) -> EsitoPunEsecuzion
     conn = apri_db(nuovo)
     codice: str | None = None
     esito_pun: EsitoPun | None = None
+    frase: str | None = None
     try:
         try:
             esito_pun = carica_pun(conn, percorso_pun)
             aggiorna_stato(conn)
+            frase = frase_stato(conn)
             controlla_integrita(conn)
             conn.commit()
         except ValueError:
@@ -223,7 +230,9 @@ def esegui_pun(percorso_pun: str | Path, *, db: str | Path) -> EsitoPunEsecuzion
         nuovo.unlink(missing_ok=True)
         return EsitoPunEsecuzione(esito="errore", db=percorso_db, codice=codice or "errore_interno")
 
+    assert frase is not None
     swap(percorso_db, nuovo)
+    scrivi_snippet_stato(percorso_stato_da_ambiente(percorso_db), frase)
     return EsitoPunEsecuzione(
         esito="ok",
         db=percorso_db,

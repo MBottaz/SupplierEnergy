@@ -6,6 +6,7 @@ I controlli sul testo sono statici e girano sempre; la validazione con
 
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -149,13 +150,48 @@ def test_caddy_instrada_offerte_con_prefisso_rimosso() -> None:
 
 def test_homepage_minimale_con_link_a_offerte_e_guida() -> None:
     html = CADDY_INDEX.read_text(encoding="utf-8")
+    corpo = html.split("<footer", 1)[0]
 
-    assert 'href="/offerteEE"' in html
-    assert 'href="/guide.md"' in html
+    # Due soli link nel corpo: Offerte Overview e guida per agenti AI.
+    assert 'href="/offerteEE"' in corpo
+    assert 'href="/guide.md"' in corpo
+    assert corpo.count("<a ") == 2
+    assert '{{httpInclude "/_stato"}}' in corpo
+    assert "2026-10-14" not in html
     assert "/mcp" not in html
     assert "Portale Offerte (Acquirente Unico), sezione Open data" in html
+    assert "ARERA (PLACET)" in html
+    assert "CC BY-SA 4.0" in html
+    assert 'href="https://firewrks.net"' in html
+    assert "mailto:" not in html
+    assert "@" not in html
     assert ".csv" not in html
     assert "JSON e CSV" not in html
+    assert "<table" not in html.lower()
+    assert "card" not in html.lower()
+    assert "Accesso rapido" not in html
+
+    # Solo due colori (testo e sfondo); i link si distinguono dalla sottolineatura.
+    colori = set(re.findall(r"#[0-9a-fA-F]{3,8}\b", html))
+    assert len(colori) == 2
+    assert "text-decoration: underline" in html
+    assert "color: inherit" in html
+
+
+def test_caddy_renderizza_la_homepage_con_lo_snippet_di_stato() -> None:
+    caddyfile = CADDYFILE.read_text(encoding="utf-8")
+    html = CADDY_INDEX.read_text(encoding="utf-8")
+    prod = COMPOSE_PROD.read_text(encoding="utf-8")
+
+    assert "templates" in caddyfile
+    assert 'httpInclude "/_stato"' in html
+    assert "handle /_stato" in caddyfile
+    assert "root * /var/lib/offerte/stato" in caddyfile
+    assert "rewrite * /stato.txt" in caddyfile
+    assert "offerte-stato:/var/lib/offerte/stato:ro" in prod
+    assert "/var/lib/offerte/stato" in CADDY_DOCKERFILE.read_text(encoding="utf-8")
+    assert 'respond "Pagina non trovata" 404' in caddyfile
+    assert 'respond "Not found"' not in caddyfile
 
 
 def test_caddy_pubblica_la_guida_markdown_e_la_copia_nell_immagine() -> None:

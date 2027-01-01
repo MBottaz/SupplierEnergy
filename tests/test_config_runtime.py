@@ -41,8 +41,16 @@ def test_ambiente_configura_db_raw_e_parametri(monkeypatch: pytest.MonkeyPatch) 
     monkeypatch.setenv("OFFERTE_RAW_DIR", "/srv/offerte/raw")
     monkeypatch.setenv("OFFERTE_PARAMETRI", "/srv/offerte/parametri.csv")
     monkeypatch.setenv("OFFERTE_FORNITORI", "/srv/offerte/fornitori.zip")
+    monkeypatch.setenv("OFFERTE_STATO_FILE", "/srv/offerte/stato/stato.txt")
 
     assert config.percorso_db_da_ambiente() == Path("/srv/offerte/db/attivo.db")
     assert config.percorso_raw_da_ambiente() == Path("/srv/offerte/raw")
     assert config.percorso_parametri_da_ambiente() == Path("/srv/offerte/parametri.csv")
     assert config.percorso_fornitori_da_ambiente() == Path("/srv/offerte/fornitori.zip")
+    assert config.percorso_stato_da_ambiente(Path("/srv/offerte/db/attivo.db")) == Path(
+        "/srv/offerte/stato/stato.txt"
+    )
+    monkeypatch.delenv("OFFERTE_STATO_FILE")
+    assert config.percorso_stato_da_ambiente(Path("/srv/offerte/db/attivo.db")) == Path(
+        "/srv/offerte/db/stato.txt"
+    )

@@ -22,6 +22,7 @@ ARG ETL_UID=1001
 RUN groupadd --gid "${DB_GROUP_GID}" offerte-db \
     && useradd --no-log-init --uid "${ETL_UID}" --gid offerte-db --no-create-home --shell /usr/sbin/nologin offerte-etl \
     && install -d -o offerte-etl -g offerte-db -m 0750 /var/lib/offerte/db \
+    && install -d -o offerte-etl -g offerte-db -m 0755 /var/lib/offerte/stato \
     && install -d -o offerte-etl -g offerte-db -m 0700 /var/lib/offerte/raw \
     && install -d -o offerte-etl -g offerte-db -m 0700 /var/lib/offerte/locks
 

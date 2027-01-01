@@ -14,6 +14,7 @@ VARIABILE_DB = "OFFERTE_DB"
 VARIABILE_RAW_DIR = "OFFERTE_RAW_DIR"
 VARIABILE_PARAMETRI = "OFFERTE_PARAMETRI"
 VARIABILE_FORNITORI = "OFFERTE_FORNITORI"
+VARIABILE_STATO_FILE = "OFFERTE_STATO_FILE"
 
 NOME_DB_DEFAULT = Path("/var/lib/offerte/db/offerte.db")
 NOME_RAW_DEFAULT = Path("/var/lib/offerte/raw")
@@ -44,3 +45,9 @@ def percorso_fornitori_da_ambiente() -> Path | None:
     """Restituisce l'export ARERA dei venditori, se configurato dall'ambiente."""
     valore = os.environ.get(VARIABILE_FORNITORI)
     return Path(valore) if valore else None
+
+
+def percorso_stato_da_ambiente(percorso_db: Path) -> Path:
+    """Restituisce il file dello snippet di stato, accanto al DB se non impostato."""
+    valore = os.environ.get(VARIABILE_STATO_FILE)
+    return Path(valore) if valore else percorso_db.with_name("stato.txt")

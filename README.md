@@ -6,8 +6,9 @@ via URL (JSON) by AI agents. Sources: the Portale Offerte open data (offers
 XML, parameters CSV), the ARERA seller-name export and the ARERA PLACET
 monthly PUN workbook.
 
-Public service: <https://energia.firewrks.net> (Italian homepage, with the
-Markdown guide for AI agents at <https://energia.firewrks.net/guide.md>).
+Public service: <https://energia.firewrks.net> (Italian homepage with the live
+snapshot sentence from `stato`, and the Markdown guide for AI agents at
+<https://energia.firewrks.net/guide.md>).
 
 ## Quick start
 

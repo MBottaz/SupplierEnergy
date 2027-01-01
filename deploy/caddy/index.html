@@ -6,13 +6,8 @@
   <title>Energia — offerte mercato libero</title>
   <style>
     :root {
-      color-scheme: dark;
-      --bg: #11100f;
-      --panel: #1a1918;
-      --line: #302d2a;
-      --text: #f4f1ed;
-      --muted: #b9b2a9;
-      --accent: #f2c879;
+      --bg: #ffffff;
+      --text: #111111;
     }
 
     * {
@@ -24,7 +19,7 @@
       background: var(--bg);
       color: var(--text);
       font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-      line-height: 1.5;
+      line-height: 1.55;
     }
 
     main {
@@ -34,145 +29,55 @@
     }
 
     h1 {
-      margin: 0 0 0.6rem;
-      font-size: clamp(1.45rem, 4vw, 2rem);
-      line-height: 1.15;
-      letter-spacing: -0.02em;
-    }
-
-    h2 {
-      margin: 2rem 0 0.6rem;
-      font-size: 0.85rem;
-      font-weight: 650;
-      letter-spacing: 0.08em;
-      text-transform: uppercase;
-      color: var(--muted);
+      margin: 0 0 1.2rem;
+      font-size: clamp(1.4rem, 4vw, 1.8rem);
+      line-height: 1.2;
     }
 
     p {
-      margin: 0.6rem 0;
-      color: var(--muted);
+      margin: 0 0 1rem;
     }
 
     a {
-      color: var(--accent);
+      color: inherit;
+      text-decoration: underline;
       text-underline-offset: 0.18em;
     }
 
-    .lead {
-      font-size: 1.02rem;
-      color: var(--text);
-    }
-
-    .actions {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-      gap: 0.75rem;
-      margin: 1.5rem 0 2rem;
-    }
-
-    .card {
-      display: block;
-      padding: 1rem 1.1rem;
-      border: 1px solid var(--line);
-      border-radius: 0.6rem;
-      background: var(--panel);
-      color: var(--text);
-      text-decoration: none;
-    }
-
-    .card:hover,
-    .card:focus-visible {
-      border-color: var(--accent);
-      outline: none;
-    }
-
-    .card strong {
-      display: block;
-      margin-bottom: 0.25rem;
-      font-size: 1rem;
-      color: var(--accent);
-    }
-
-    .card span {
-      display: block;
-      font-size: 0.88rem;
-      color: var(--muted);
-    }
-
-    code {
-      padding: 0.1rem 0.3rem;
-      border-radius: 0.25rem;
-      background: var(--panel);
-      color: var(--text);
-      font-size: 0.9em;
-      overflow-wrap: anywhere;
-    }
-
-    ul {
-      margin: 0.6rem 0;
-      padding-left: 1.2rem;
-      color: var(--muted);
-    }
-
-    li {
-      margin: 0.35rem 0;
+    a:focus-visible {
+      outline: 2px solid currentColor;
+      outline-offset: 2px;
     }
 
     footer {
       margin-top: 2.5rem;
       padding-top: 1rem;
-      border-top: 1px solid var(--line);
-      font-size: 0.85rem;
-      color: var(--muted);
+      border-top: 1px solid var(--text);
     }
   </style>
 </head>
 <body>
   <main>
     <h1>Energia — offerte del mercato libero</h1>
-    <p class="lead">
-      Offerte elettriche italiane del mercato libero, normalizzate dal
-      <a href="https://www.ilportaleofferte.it/portaleOfferte/it/open-data.page">Portale Offerte</a>
-      (Acquirente Unico, sezione Open data) in un unico database consultabile
-      via URL da persone e agenti AI.
-    </p>
-
-    <div class="actions">
-      <a class="card" href="/offerteEE">
-        <strong>Consulta le offerte →</strong>
-        <span>Tabella <code>offerte_attive</code>: filtri, facet, ordinamento e risposte JSON.</span>
-      </a>
-      <a class="card" href="/guide.md">
-        <strong>Guida per agenti AI →</strong>
-        <span>Istruzioni complete in Markdown: endpoint, colonne, formula di confronto ed esempi pronti.</span>
-      </a>
-    </div>
-
-    <h2>Accesso rapido</h2>
-    <ul>
-      <li><a href="/offerteEE/offerte/offerte_attive.json?_size=5">Prime 5 offerte in JSON</a></li>
-      <li><a href="/offerteEE/offerte/stato.json">Stato e ultimo PUN mensile</a></li>
-    </ul>
     <p>
-      La tabella è interrogabile solo con parametri URL (niente SQL libera né
-      download del database); la guida indica filtri, unità di misura e ricette.
+      Questo servizio pubblica le offerte elettriche del mercato libero italiano
+      in un'unica tabella consultabile da persone e agenti AI.
     </p>
-
-    <h2>Fonte e limite dei dati</h2>
     <p>
-      Dati: <em>Portale Offerte (Acquirente Unico), sezione Open data</em>,
-      <a href="https://www.ilportaleofferte.it/portaleOfferte/it/open-data.page">ilportaleofferte.it</a>;
-      PUN mensile: <a href="https://www.arera.it/consumatori/offerte-standard-per-i-clienti-finali-placet">ARERA (PLACET)</a>,
-      <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>.
-      Le offerte sono riportate come pubblicate dai venditori; i testi dei
-      venditori non sono verificati da questo servizio. Gli oneri regolati sono
-      esclusi e gli sconti non sono sottratti.
+      {{httpInclude "/_stato"}}
     </p>
-
+    <p>
+      <a href="/offerteEE">Consulta le offerte</a>
+      oppure leggi la <a href="/guide.md">guida per agenti AI</a>.
+    </p>
     <footer>
-      Servizio gratuito per un utilizzo moderato. Contatti:
-      <a href="mailto:&#101;&#110;&#101;&#114;&#103;&#105;&#97;&#64;&#102;&#105;&#114;&#101;&#119;&#114;&#107;&#115;&#46;&#110;&#101;&#116;">&#101;&#110;&#101;&#114;&#103;&#105;&#97;&#64;&#102;&#105;&#114;&#101;&#119;&#114;&#107;&#115;&#46;&#110;&#101;&#116;</a>.
+      <p>
+        Dati: <em>Portale Offerte (Acquirente Unico), sezione Open data</em>;
+        PUN: <em>ARERA (PLACET)</em>, <em>CC BY-SA 4.0</em>.
+      </p>
+      <p>
+        Un progetto di <a href="https://firewrks.net">firewrks.net</a>.
+      </p>
     </footer>
   </main>
 </body>

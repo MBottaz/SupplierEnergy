@@ -116,8 +116,11 @@ succeeds with an empty mapping and a note in `etl_run`.
    `stato` → `PRAGMA integrity_check` → checks: offers ≥ 50% of the previous
    run, no null or duplicate keys, mandatory parameters present, latest PUN
    recent (warning only).
-4. If everything passes: atomic rename, previous version as `offerte.db.prev`.
-   If not: active DB untouched, error recorded in `etl_run`, exit code ≠ 0.
+4. If everything passes: atomic rename, previous version as `offerte.db.prev`,
+   and the non-DB `stato.txt` homepage snippet is written atomically from the
+   new `stato` row (`OFFERTE_STATO_FILE`, by default beside the DB). If not:
+   active DB and previous snippet untouched, error recorded in `etl_run`, exit
+   code ≠ 0.
 5. Idempotent; overlapping runs are refused by the lock in the database
    directory (exit code 3, `deployment.md`).
 6. Scheduled by a host systemd timer once a day, which runs the batch through
@@ -126,6 +129,8 @@ succeeds with an empty mapping and a note in `etl_run`.
 
 `offerte.db`, `.new`, `.prev` and `etl.lock` must stay in the same directory, on
 the same persistent volume, so that the rename is atomic and the lock is shared.
+The homepage snippet is a separate non-DB file (`stato.txt` plus its `.new`
+temporary during the atomic replace) in its own `offerte-stato` volume.
 
 ## Entry point
 

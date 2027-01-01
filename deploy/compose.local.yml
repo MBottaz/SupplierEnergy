@@ -14,6 +14,7 @@ services:
     volumes:
       # `:z` rilabella il bind mount per SELinux (inerte dove non è attivo).
       - ./build:/var/lib/offerte/db:z
+      - ./build:/var/lib/offerte/stato:z
       - ./tests/fixtures/offerta_estratto.xml:/var/lib/offerte/offerta.xml:ro,z
       - ./tests/fixtures/PO_Parametri_Mercato_Libero_E_20261014.csv:/var/lib/offerte/parametri/PO_Parametri_Mercato_Libero_E_20261014.csv:ro,z
     command:

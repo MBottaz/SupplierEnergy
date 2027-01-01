@@ -21,6 +21,12 @@ from etl.zone import PROVINCE, REGIONI
 #: Attribuzione obbligatoria dei dati open data (docs/open_questions.md).
 FONTE = "Portale Offerte (Acquirente Unico), sezione Open data; PUN: ARERA (PLACET), CC BY-SA 4.0"
 
+#: Frase pubblica dell'istantanea, resa dalla homepage tramite lo snippet `stato.txt`.
+FRASE_STATO = (
+    "Questo sito include le {n_offerte_attive} offerte attive pubblicate da ARERA "
+    "sul Portale Offerte, con snapshot al {snapshot_date}."
+)
+
 _PERCORSI_ZONA = {
     "REGIONE": "offerta/ZoneOfferta/REGIONE",
     "PROVINCIA": "offerta/ZoneOfferta/PROVINCIA",
@@ -294,6 +300,17 @@ def _scrivi_stato(conn: sqlite3.Connection, *, snapshot_date: str) -> None:
             float(lambda_perdite) if lambda_perdite is not None else None,
             FONTE,
         ),
+    )
+
+
+def frase_stato(conn: sqlite3.Connection) -> str:
+    """Frase pubblica dello snapshot corrente con data ISO senza ora."""
+    riga = conn.execute("SELECT n_offerte_attive, snapshot_date FROM stato LIMIT 1").fetchone()
+    if riga is None:
+        raise ValueError("stato assente")
+    return FRASE_STATO.format(
+        n_offerte_attive=int(riga["n_offerte_attive"]),
+        snapshot_date=str(riga["snapshot_date"])[:10],
     )
 
 

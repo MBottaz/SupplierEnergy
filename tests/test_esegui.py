@@ -78,6 +78,11 @@ def test_primo_run_ok(tmp_path: Path) -> None:
     assert db.is_file()
     assert not (tmp_path / "offerte.db.prev").exists()
     assert not (tmp_path / "offerte.db.new").exists()
+    assert (tmp_path / "stato.txt").read_text(encoding="utf-8") == (
+        "Questo sito include le 1 offerte attive pubblicate da ARERA sul Portale Offerte, "
+        "con snapshot al 2026-10-14.\n"
+    )
+    assert not (tmp_path / "stato.txt.new").exists()
     assert _conta(db, "offerta") == 1
     assert _conta(db, "componente") == 4
     assert _conta(db, "condizione") == 1
@@ -113,6 +118,10 @@ def test_secondo_run_crea_prev_e_non_duplica(tmp_path: Path) -> None:
     esegui(FIXTURE_XML, db=db, snapshot_date="2026-10-15", parametri=FIXTURE_CSV)
 
     assert (tmp_path / "offerte.db.prev").is_file()
+    assert (tmp_path / "stato.txt").read_text(encoding="utf-8") == (
+        "Questo sito include le 1 offerte attive pubblicate da ARERA sul Portale Offerte, "
+        "con snapshot al 2026-10-15.\n"
+    )
     assert _conta(db, "offerta") == 1
     assert _conta(db, "componente") == 4
     assert _conta(db, "etl_run") == 2
@@ -149,6 +158,10 @@ def test_xml_troncato_non_sostituisce_il_db(tmp_path: Path) -> None:
     assert _conta(db, "componente") == 4
     assert not (tmp_path / "offerte.db.new").exists()
     assert not (tmp_path / "offerte.db.prev").exists()
+    assert (tmp_path / "stato.txt").read_text(encoding="utf-8") == (
+        "Questo sito include le 1 offerte attive pubblicate da ARERA sul Portale Offerte, "
+        "con snapshot al 2026-10-14.\n"
+    )
     registro = ultimo_run(db)
     assert registro is not None
     assert registro["esito"] == "errore"

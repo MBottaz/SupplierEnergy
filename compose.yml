@@ -33,9 +33,11 @@ services:
     environment:
       OFFERTE_DB: /var/lib/offerte/db/offerte.db
       OFFERTE_RAW_DIR: /var/lib/offerte/raw
+      OFFERTE_STATO_FILE: /var/lib/offerte/stato/stato.txt
     volumes:
       - offerte-db:/var/lib/offerte/db
       - offerte-raw:/var/lib/offerte/raw
+      - offerte-stato:/var/lib/offerte/stato
     command: ["-m", "etl", "scarica"]
 
   # Superficie di sola consultazione delle offerte (docs/architecture/web.md):
@@ -76,3 +78,4 @@ services:
 volumes:
   offerte-db:
   offerte-raw:
+  offerte-stato:
