@@ -1,5 +1,10 @@
 # Replace landing page with two-colour, two-link Italian page
 
+Done: 2027-01-01 (commit a127c86)
+Outcome: `deploy/caddy/index.html` is a plain Italian two-colour, two-link
+page whose snapshot sentence is server-rendered by Caddy from the ETL-written
+`stato.txt` snippet; the 404 is in Italian and the DB is never under the web root.
+
 Depends on: json-only-query-surface
 Open questions: —
 
