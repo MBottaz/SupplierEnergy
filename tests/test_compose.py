@@ -123,6 +123,9 @@ def test_datasette_nega_sql_libera_e_tabelle_operative() -> None:
         assert f'"--setting",\n    "{chiave}",\n    "{valore}"' in script
     assert 'Path(__file__).with_name("metadata.yaml")' in script
     assert "etl_run:\n        allow: false" in metadati
+    assert '"--plugins-dir"' in script
+    assert 'Path(__file__).with_name("plugins")' in script
+    assert (DATASETTE / "plugins" / "json_only.py").is_file()
 
 
 def test_caddy_instrada_offerte_con_prefisso_rimosso() -> None:
@@ -151,6 +154,8 @@ def test_homepage_minimale_con_link_a_offerte_e_guida() -> None:
     assert 'href="/guide.md"' in html
     assert "/mcp" not in html
     assert "Portale Offerte (Acquirente Unico), sezione Open data" in html
+    assert ".csv" not in html
+    assert "JSON e CSV" not in html
 
 
 def test_caddy_pubblica_la_guida_markdown_e_la_copia_nell_immagine() -> None:
@@ -207,6 +212,9 @@ def test_guida_agenti_documenta_schema_formula_e_attribuzione() -> None:
     ):
         assert colonna in guida
     assert "/mcp" not in guida
+    assert ".csv" not in guida
+    assert "CSV" not in guida
+    assert "next_url" not in guida
 
 
 def test_metadati_datasette_pubblicano_tabelle_decisionali() -> None:
@@ -230,6 +238,7 @@ def test_metadati_datasette_pubblicano_tabelle_decisionali() -> None:
         assert f"{tabella}:\n        hidden: true" in metadati
     # Fonte dei dati nei metadati.
     assert "Portale Offerte (Acquirente Unico), sezione Open data" in metadati
+    assert "CSV" not in metadati
 
 
 def test_override_locale_esiste_e_non_pubblica() -> None:

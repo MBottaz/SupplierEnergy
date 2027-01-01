@@ -22,6 +22,7 @@ DB = Path(os.environ.get("OFFERTE_DB", "/var/lib/offerte/db/offerte.db"))
 PORTA = os.environ.get("OFFERTE_DATASETTE_PORT", "8001")
 INTERVALLO = float(os.environ.get("OFFERTE_DATASETTE_POLL", "2"))
 METADATA = Path(__file__).with_name("metadata.yaml")
+PLUGINS = Path(__file__).with_name("plugins")
 
 COMANDO = [
     "datasette",
@@ -33,6 +34,8 @@ COMANDO = [
     PORTA,
     "-m",
     str(METADATA),
+    "--plugins-dir",
+    str(PLUGINS),
     "--setting",
     "base_url",
     "/offerteEE/",

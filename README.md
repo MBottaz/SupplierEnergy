@@ -2,7 +2,7 @@
 
 Publishes the Italian free-market electricity offers over one SQLite file as a
 read-only Datasette surface at `/offerteEE`, browsable by people and queryable
-via URL (JSON/CSV) by AI agents. Sources: the Portale Offerte open data (offers
+via URL (JSON) by AI agents. Sources: the Portale Offerte open data (offers
 XML, parameters CSV), the ARERA seller-name export and the ARERA PLACET
 monthly PUN workbook.
 

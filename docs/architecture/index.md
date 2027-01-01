@@ -9,8 +9,8 @@ only says what the parts are, how they relate and the cross-cutting rules.
    the regulated-parameters file (CSV), the ARERA seller names and the PUN;
 2. normalizes and loads them into a single SQLite file (`offerte.db`);
 3. exposes that file read-only through **Datasette** at `/offerteEE`: a
-   browsable table for people and a URL-queryable JSON/CSV API for **AI
-   agents**, fronted by an instruction homepage at `/`.
+   browsable table for people and a URL-queryable JSON API for **AI agents**,
+   fronted by an instruction homepage at `/`.
 
 ## 2. Principles
 
@@ -43,7 +43,7 @@ ETL (one-shot batch, locked): fetch → parse → normalize → offerte.db.new �
 | Component | Does | Does NOT do | Documented in |
 |---|---|---|---|
 | `etl` | downloads, validates, parses, writes the new DB, atomic swap, records `etl_run`; run by a host systemd timer | serve requests, open ports | `etl.md` |
-| Datasette (`deploy/datasette/`) | the only query surface: read-only table browsing and URL-based JSON/CSV export of the same DB at `/offerteEE` | free SQL, database download, `etl_run` writes | `web.md` |
+| Datasette (`deploy/datasette/`) | the only query surface: read-only table browsing and URL-based JSON output of the same DB at `/offerteEE` | free SQL, database download, `etl_run` writes | `web.md` |
 | Caddy (Compose service, `deploy/compose.prod.yml`) | public TLS (Let's Encrypt), per-IP rate limit on `/offerteEE/*`, homepage, 404 for everything else | modify the DB; Datasette stays on host loopback | `web.md`, `deployment.md` |
 
 The only Python package is `etl`; Datasette is a pinned third-party container.

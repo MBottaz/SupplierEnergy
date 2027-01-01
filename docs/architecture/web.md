@@ -17,20 +17,19 @@ The homepage is the index; `/offerteEE` is the table to query.
 | `https://energia.firewrks.net/` | Minimal Italian homepage served by Caddy from `deploy/caddy/index.html`: what the service is, direct links to `/offerteEE` and `/guide.md`, the source citation and the contact. |
 | `https://energia.firewrks.net/guide.md` | Public Markdown guide for AI agents served by Caddy from `deploy/caddy/guide.md` (`text/markdown; charset=utf-8`): Datasette base URL and formats, `offerte_attive`/`stato` columns and units, decoded filter values, variable-vs-fixed comparison formula, ready URL examples, attribution and caveats. |
 | `https://energia.firewrks.net/offerteEE` | Caddy `302` to `/offerteEE/offerte/offerte_attive?_facet=tipo_cliente&_facet=tipo_offerta&_facet=struttura_fasce&_facet=ambito_geografico`. This is the clean URL to share: the flat decision table with the useful facets already on. |
-| `https://energia.firewrks.net/offerteEE/offerte/offerte_attive?...` | The table itself, queryable via URL: `?_facet=tipo_offerta`, `?tipo_offerta__exact=Fisso` column filters, sorting, pagination, `.../offerte_attive.json`, `.../offerte_attive.csv`. |
-| `https://energia.firewrks.net/offerteEE/offerte/stato.json` | One-row freshness and reference object: snapshot date, active-offer count, latest monthly PUN and `lambda_perdite`. |
+| `https://energia.firewrks.net/offerteEE/offerte/offerte_attive?...` | The table itself, queryable via URL: `?_facet=tipo_offerta`, `?tipo_offerta__exact=Fisso` column filters, sorting, pagination and `.../offerte_attive.json`. JSON responses are lists of row objects containing only decision fields. |
+| `https://energia.firewrks.net/offerteEE/offerte/stato.json` | One-row JSON list with freshness and reference fields: snapshot date, active-offer count, latest monthly PUN and `lambda_perdite`. |
 | `https://energia.firewrks.net/offerteEE/offerte/<raw-table>` | The raw tables (`offerta`, `componente`, `condizione`, `codifica`, `fornitore`, `pun`, `parametro`): hidden from the index and metadata listings, reachable at their direct URL. |
 
-The redirect lives in Caddy, so no Datasette template or plugin override is
-needed, and Datasette's own links stay under `/offerteEE` through the `base_url`
-setting. The database slug in the URL comes from the file name, so the ETL file
+The redirect lives in Caddy, so no Datasette template override is needed for
+it. Datasette's own links stay under `/offerteEE` through the `base_url` setting. The database slug in the URL comes from the file name, so the ETL file
 must stay `offerte.db` (→ slug `offerte`).
 
 ## 2. Free SQL: the explicit decision
 
 Datasette is the only query interface and accepts no free SQL: URL parameters
-cover table browsing, filters, facets, sorting and JSON/CSV export, contained by
-configuration (`deploy/datasette/serve.sh`, pinned image):
+cover table browsing, filters, facets, sorting, pagination and JSON export,
+contained by configuration (`deploy/datasette/serve.sh`, pinned image):
 
 | Capability | Setting | Value |
 |---|---|---|
@@ -43,8 +42,13 @@ configuration (`deploy/datasette/serve.sh`, pinned image):
 | URL prefix | `base_url` | `/offerteEE/` |
 
 With `default_allow_sql=off`, table browsing, facets, column filters, sorting,
-pagination and JSON/CSV export still work — the "queryable via URL" behaviour —
+pagination and JSON export still work — the "queryable via URL" behaviour —
 without anonymous free SQL.
+
+JSON is the only advertised machine format. The renderer in
+`deploy/datasette/plugins/json_only.py` returns row objects without Datasette's
+query metadata or human descriptions; pagination remains available through the
+HTTP `Link` header.
 
 Other posture: DB mounted read-only, no authentication, per-IP rate limiting at
 Caddy on `/offerteEE/*`, seller text stays HTML-escaped by default (no raw-HTML
@@ -68,12 +72,12 @@ The same `offerte.db` built by the ETL; restrictions live in
 - **Hidden from the index:** the raw tables `offerta`, `componente`,
   `condizione`, `codifica`, `fornitore`, `parametro`, `pun` (`hidden: true`).
   They remain reachable at their direct URL, and `parametro` carries a short
-  description noting that values are published as-is because the CSV carries no
-  units; the new discount tables `sconto` and `sconto_prezzo` are hidden too.
+  description noting that values are published as-is because the parameters
+  file carries no units; the new discount tables `sconto` and `sconto_prezzo` are hidden too.
 - **Denied:** `etl_run` (operational internals) via `allow: false` in the
   metadata → `403` on the direct URL.
 - **No `extra_json` clutter:** `offerte_attive` is a flat table with one column
-  per decision field, so `.json` and `.csv` exports carry no raw `extra_json`
+  per decision field, so JSON responses carry no raw `extra_json`
   column; raw XML paths stay in the hidden `offerta`/`componente` tables.
 - Source cited in the metadata, on the homepage, in `/guide.md` and in
   `stato.fonte`: *Portale Offerte (Acquirente Unico), sezione Open data*, with
@@ -106,7 +110,9 @@ entrypoint, settings and metadata as production.
 `serve.py`, the single place holding the Datasette settings and the database
 supervisor. Datasette 0.65 has **no configuration file**: its `--config` option
 is the deprecated `name:value` setting form, so all settings are `--setting`
-flags in `serve.py`.
+flags in `serve.py`. The same entrypoint loads `deploy/datasette/plugins/` with
+`--plugins-dir`; the JSON renderer delegates to Datasette with its data-only
+row-object shape.
 
 Caddy route order in `deploy/caddy/Caddyfile`:
 

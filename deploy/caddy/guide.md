@@ -10,14 +10,14 @@ Base URL: `https://energia.firewrks.net/offerteEE/`
 ## Endpoint
 
 - Tabella decisionale (offerte attive, una riga per offerta):
-  `https://energia.firewrks.net/offerteEE/offerte/offerte_attive`
+  `https://energia.firewrks.net/offerteEE/offerte/offerte_attive` (HTML) oppure
+  `.../offerte_attive.json` (JSON).
 - Stato e riferimenti (una riga): `https://energia.firewrks.net/offerteEE/offerte/stato.json`
-- Formati: aggiungi `.json` o `.csv` a qualsiasi URL di tabella, per esempio
-  `.../offerte_attive.json` o `.../offerte_attive.csv`.
+- Le risposte JSON contengono solo gli oggetti delle righe, con i campi della
+  tabella; non includono istruzioni o metadati della risposta Datasette.
 - Si interroga solo con parametri URL: niente SQL libera, niente download del
-  database. Dimensione pagina predefinita 50, massima `_size=200`; il CSV segue
-  la stessa pagina (nessuno streaming oltre il limite).
-- Esempi e link `next_url` nelle risposte JSON usano già il prefisso
+  database. Dimensione pagina predefinita 50, massima `_size=200`.
+- I link di paginazione sono nell'header HTTP `Link` e usano già il prefisso
   `/offerteEE/`.
 
 ## Stato e freschezza (`stato`)
@@ -124,8 +124,5 @@ Avvertenze:
 - JSON ordinato dal prezzo F1 più basso, 10 righe:
   `https://energia.firewrks.net/offerteEE/offerte/offerte_attive.json?_sort=prezzo_f1_eur_kwh&_size=10`
   (`_sort_desc=prezzo_f1_eur_kwh` per l'ordine inverso)
-- Paginazione (seconda pagina da 50 righe; `_next` è l'offset restituito in
-  `next_url`):
-  `https://energia.firewrks.net/offerteEE/offerte/offerte_attive.json?_sort=prezzo_f1_eur_kwh&_size=50&_next=50`
-- Esportazione CSV della pagina corrente:
-  `https://energia.firewrks.net/offerteEE/offerte/offerte_attive.csv?tipo_cliente__exact=Domestico&_size=50`
+- Paginazione: segui il link `rel="next"` nell'header HTTP `Link`; `_next`
+  contiene il valore di continuazione restituito da Datasette.
