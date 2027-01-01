@@ -7,7 +7,7 @@ it is enough to start coding.
 
 A public service that publishes the Italian free-market electricity offers so
 that anyone can browse them as a table and AI agents can query them read-only:
-a browsable web page for people, an API endpoint for agents, and a homepage that
+a minimale browsable web page for people, an API endpoint for agents, and a minimal homepage that
 explains both. The data is refreshed by a scheduled batch job and the service is
 reachable only through one public gateway.
 
