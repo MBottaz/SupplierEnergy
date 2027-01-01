@@ -58,7 +58,7 @@ The same `offerte.db` built by the ETL; restrictions live in
 `deploy/datasette/metadata.yaml` and in the settings only — no schema change.
 
 - **Advertised:** `offerte_attive` — the flat decision table behind
-  `/offerteEE`, sorted by `prezzo_f1_eur_kwh`, with decoded prices, fixed
+  `/offerteEE`, sorted by `nome_fornitore`, with decoded prices, fixed
   charge, band structure, geographic scope and the official ARERA seller name
   (`nome_fornitore`, null when the VAT number is not in the export); and
   `stato` — the one-row freshness/PUN/lambda reference table. The facets on

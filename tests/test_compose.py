@@ -213,7 +213,7 @@ def test_metadati_datasette_pubblicano_tabelle_decisionali() -> None:
     metadati = (DATASETTE / "metadata.yaml").read_text(encoding="utf-8")
 
     # Tabella principale e stato in evidenza, con ordinamento predefinito.
-    assert "offerte_attive:\n        sort: prezzo_f1_eur_kwh" in metadati
+    assert "offerte_attive:\n        sort: nome_fornitore" in metadati
     assert "stato:\n        description:" in metadati
     # Tabelle grezze nascoste ma raggiungibili all'URL diretto.
     for tabella in (

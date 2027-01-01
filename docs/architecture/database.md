@@ -379,32 +379,39 @@ with `Decimal`:
   `quota_potenza_eur_kw`, `unit = 05` (€) → `una_tantum_eur`, summed across
   all macroareas because the column names carry the unit.
 
+Columns are listed in their stored order, with human-facing fields first and no
+fields removed.
+
 | Column | Type | Meaning |
 | --- | --- | --- |
-| `piva`, `cod_offerta` | TEXT | Composite primary key, same identity as `offerta` |
 | `nome` | TEXT | Offer name (seller text, untrusted) |
 | `nome_fornitore` | TEXT | Official seller name from `fornitore.ragione_sociale` (LEFT JOIN on `piva`); `NULL` when the VAT number is absent from the ARERA export, never derived from `url_sito` |
-| `url_offerta`, `url_sito` | TEXT | Seller page and site, as in `offerta` |
 | `tipo_cliente` | TEXT | Decoded `tipo_cliente` (`Domestico`, `Altri Usi`, …) |
 | `tipo_offerta` | TEXT | Decoded `tipo_offerta` (`Fisso`, `Variabile`, `FLAT`, `Mista`) |
+| `ambito_geografico` | TEXT | `Nazionale` when `ZoneOfferta` is absent, otherwise a decoded summary: regions and provinces by ISTAT name (`etl/zone.py`), comuni as a count and their province names |
+| `data_fine` | TEXT | ISO 8601 validity end from `offerta`; null = no expiry |
+| `prezzo_f1_eur_kwh` | REAL | Standard €/kWh sum for F1 (spread for variable offers, energy price for fixed ones); null when no component for that band |
+| `prezzo_f2_eur_kwh` | REAL | Standard €/kWh sum for F2; null when absent |
+| `prezzo_f3_eur_kwh` | REAL | Standard €/kWh sum for F3; null when absent |
+| `prezzo_f23_eur_kwh` | REAL | Standard €/kWh sum for F2+F3; null when absent |
+| `quota_fissa_eur_anno` | REAL | Standard €/Anno sum; null when absent |
+| `quota_potenza_eur_kw` | REAL | Standard €/kW sum; null when absent |
+| `una_tantum_eur` | REAL | Standard € one-off sum; null when absent |
 | `struttura_fasce` | TEXT | Decoded `TipoPrezzo/TIPOLOGIA_FASCE` (`monorario`, `F1, F2, F3`, `biorario (F1 / F2+F3)`, `Peak/OffPeak`, …) |
 | `durata_mesi` | INTEGER | `durata` cast to integer; `-1` = indefinite |
 | `indice` | TEXT | Decoded `idx_prezzo_energia` (`PUN Index GME (mensile)`, …); null for fixed offers |
 | `coeff_indice` | REAL | `RiferimentiPrezzoEnergia/COEFFICIENTE`; absent means `1.0` |
-| `prezzo_f1_eur_kwh`, `prezzo_f2_eur_kwh`, `prezzo_f3_eur_kwh`, `prezzo_f23_eur_kwh` | REAL | Standard €/kWh sum per band (spread for variable offers, energy price for fixed ones); null when no component for that band |
-| `quota_fissa_eur_anno` | REAL | Standard €/Anno sum; null when absent |
-| `quota_potenza_eur_kw` | REAL | Standard €/kW sum; null when absent |
-| `una_tantum_eur` | REAL | Standard € one-off sum; null when absent |
 | `modalita_pagamento` | TEXT | Decoded first `modalita_pagamento` |
-| `ambito_geografico` | TEXT | `Nazionale` when `ZoneOfferta` is absent, otherwise a decoded summary: regions and provinces by ISTAT name (`etl/zone.py`), comuni as a count and their province names |
 | `sconto_presente` | INTEGER | `1` if the offer has at least one row in `sconto`, else `0`; discounts are not subtracted |
 | `tipo_dispacciamento` | TEXT | Decoded first `tipo_dispacciamento` |
 | `domestico_residente` | TEXT | Decoded `DettaglioOfferta/DOMESTICO_RESIDENTE` (`Domestico Residente`, `Domestico NON Residente`, `Tutte`), from track v5.0 §7 |
-| `data_fine` | TEXT | ISO 8601 validity end from `offerta`; null = no expiry |
+| `piva`, `cod_offerta` | TEXT | Composite primary key, same identity as `offerta` |
+| `url_offerta`, `url_sito` | TEXT | Seller page and site, as in `offerta` |
 | `snapshot_date` | TEXT | Build snapshot date |
 
 Indexes: `(tipo_cliente, tipo_offerta)`, `struttura_fasce`, `ambito_geografico`,
-`prezzo_f1_eur_kwh`, plus the primary key on `(piva, cod_offerta)`.
+`prezzo_f1_eur_kwh`, `nome_fornitore` (`idx_offerte_attive_fornitore`), plus the
+primary key on `(piva, cod_offerta)`.
 
 ### `stato` — one row per snapshot
 

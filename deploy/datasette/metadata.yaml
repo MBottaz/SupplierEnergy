@@ -15,7 +15,7 @@ databases:
     tables:
       # Tabelle decisionali: superficie pubblica principale.
       offerte_attive:
-        sort: prezzo_f1_eur_kwh
+        sort: nome_fornitore
         description: >-
           Offerte attive in formato piatto: prezzi per fascia già decodificati e
           con unità nel nome della colonna, quota fissa, ambito geografico e

@@ -88,18 +88,12 @@ COLONNE_ATTESE: dict[str, tuple[str, ...]] = {
         "note",
     ),
     "offerte_attive": (
-        "piva",
-        "cod_offerta",
         "nome",
         "nome_fornitore",
-        "url_offerta",
-        "url_sito",
         "tipo_cliente",
         "tipo_offerta",
-        "struttura_fasce",
-        "durata_mesi",
-        "indice",
-        "coeff_indice",
+        "ambito_geografico",
+        "data_fine",
         "prezzo_f1_eur_kwh",
         "prezzo_f2_eur_kwh",
         "prezzo_f3_eur_kwh",
@@ -107,12 +101,18 @@ COLONNE_ATTESE: dict[str, tuple[str, ...]] = {
         "quota_fissa_eur_anno",
         "quota_potenza_eur_kw",
         "una_tantum_eur",
+        "struttura_fasce",
+        "durata_mesi",
+        "indice",
+        "coeff_indice",
         "modalita_pagamento",
-        "ambito_geografico",
         "sconto_presente",
         "tipo_dispacciamento",
         "domestico_residente",
-        "data_fine",
+        "piva",
+        "cod_offerta",
+        "url_offerta",
+        "url_sito",
         "snapshot_date",
     ),
     "stato": (
@@ -140,10 +140,17 @@ def test_tabelle_e_colonne(conn: sqlite3.Connection) -> None:
     assert {riga["name"] for riga in righe} == set(COLONNE_ATTESE)
 
     for tabella, attese in COLONNE_ATTESE.items():
-        presenti = {
+        presenti = tuple(
             riga["name"] for riga in conn.execute(f"PRAGMA table_info({tabella})").fetchall()
-        }
-        assert presenti == set(attese), tabella
+        )
+        assert presenti == attese, tabella
+
+
+def test_indice_offerte_attive_fornitore(conn: sqlite3.Connection) -> None:
+    indici = {riga["name"] for riga in conn.execute("PRAGMA index_list(offerte_attive)").fetchall()}
+    assert "idx_offerte_attive_fornitore" in indici
+    colonne = conn.execute("PRAGMA index_info(idx_offerte_attive_fornitore)").fetchall()
+    assert [riga["name"] for riga in colonne] == ["nome_fornitore"]
 
 
 def test_chiavi_primarie(conn: sqlite3.Connection) -> None:

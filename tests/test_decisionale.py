@@ -359,6 +359,7 @@ def test_etl_crea_tabelle_e_indici_prima_dello_swap(tmp_path: Path) -> None:
             "idx_offerte_attive_fasce",
             "idx_offerte_attive_ambito",
             "idx_offerte_attive_prezzo_f1",
+            "idx_offerte_attive_fornitore",
         } <= indici
 
     esegui_pun(FIXTURE_PUN, db=db)
