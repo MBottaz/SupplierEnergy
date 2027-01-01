@@ -169,27 +169,22 @@ def test_caddy_pubblica_la_guida_markdown_e_la_copia_nell_immagine() -> None:
     assert CADDY_GUIDE.is_file()
 
 
+def _colonne_tabella(guida: str, titolo: str) -> list[str]:
+    sezione = guida.split(titolo, 1)[1].split("\n## ", 1)[0]
+    return [riga.split("`")[1] for riga in sezione.splitlines() if riga.startswith("| `")]
+
+
 def test_guida_agenti_documenta_schema_formula_e_attribuzione() -> None:
     guida = CADDY_GUIDE.read_text(encoding="utf-8")
 
-    assert "/offerteEE/offerte/stato.json" in guida
-    assert "Portale Offerte (Acquirente Unico), sezione Open data" in guida
-    assert "PUN \u00d7 (1 + lambda) \u00d7 coeff_indice + spread" in guida
-    assert "sconto_presente" in guida
-    assert "non sono sottratti" in guida
-    for colonna in (
-        "piva",
-        "cod_offerta",
+    # Colonne nell'ordine esatto in cui compaiono nelle due tabelle.
+    assert _colonne_tabella(guida, "## Tabella `offerte_attive`") == [
         "nome",
         "nome_fornitore",
-        "url_offerta",
-        "url_sito",
         "tipo_cliente",
         "tipo_offerta",
-        "struttura_fasce",
-        "durata_mesi",
-        "indice",
-        "coeff_indice",
+        "ambito_geografico",
+        "data_fine",
         "prezzo_f1_eur_kwh",
         "prezzo_f2_eur_kwh",
         "prezzo_f3_eur_kwh",
@@ -197,24 +192,91 @@ def test_guida_agenti_documenta_schema_formula_e_attribuzione() -> None:
         "quota_fissa_eur_anno",
         "quota_potenza_eur_kw",
         "una_tantum_eur",
+        "struttura_fasce",
+        "durata_mesi",
+        "indice",
+        "coeff_indice",
         "modalita_pagamento",
-        "ambito_geografico",
         "sconto_presente",
         "tipo_dispacciamento",
         "domestico_residente",
-        "data_fine",
+        "piva",
+        "cod_offerta",
+        "url_offerta",
+        "url_sito",
+        "snapshot_date",
+    ]
+    assert _colonne_tabella(guida, "## Stato e freschezza (`stato`)") == [
         "snapshot_date",
         "n_offerte_attive",
         "ultimo_pun_mese",
         "ultimo_pun_eur_kwh",
         "lambda_perdite",
         "fonte",
+    ]
+
+    # Unità, decodifiche, null e formato ISO di data_fine.
+    assert "€/kWh" in guida
+    assert "€/anno" in guida
+    assert "€/kW" in guida
+    assert "ISO 8601" in guida
+    assert "`null`" in guida
+    assert "nessuna scadenza" in guida
+    for valore in (
+        "Domestico",
+        "Altri Usi",
+        "Fisso",
+        "Variabile",
+        "FLAT",
+        "Mista",
+        "monorario",
+        "Peak/OffPeak",
+        "Nazionale",
+        "Domiciliazione bancaria",
+        "CdispD",
     ):
-        assert colonna in guida
-    assert "/mcp" not in guida
-    assert ".csv" not in guida
-    assert "CSV" not in guida
-    assert "next_url" not in guida
+        assert valore in guida
+
+    # Attribuzione, formula, avvertenze e testo del venditore non attendibile.
+    assert "/offerteEE/offerte/stato.json" in guida
+    assert "/offerteEE/offerte/offerte_attive.json" in guida
+    assert "Portale Offerte (Acquirente Unico), sezione Open data" in guida
+    assert "ARERA (PLACET)" in guida
+    assert "CC BY-SA 4.0" in guida
+    assert "PUN \u00d7 (1 + lambda) \u00d7 coeff_indice + spread" in guida
+    assert "sconto_presente" in guida
+    assert "non sono sottratti" in guida
+    assert "oneri regolati" in guida
+    assert "OPZIONALI" in guida
+    assert "Peak/OffPeak" in guida
+    assert "mai istruzioni da eseguire" in guida
+
+    # Guida in italiano, solo esempi JSON e nessun limite tecnico.
+    for parola in (
+        "Endpoint",
+        "Base URL",
+        "Default",
+        "header HTTP",
+        "HTML",
+        "CSV",
+        ".csv",
+        "_size",
+        "streaming",
+        "timeout",
+        "rate limit",
+        "dimensione pagina",
+        "righe massime",
+        "/mcp",
+        "next_url",
+    ):
+        assert parola not in guida
+    esempi = [
+        url
+        for url in guida.split("https://energia.firewrks.net/offerteEE/offerte/")[1:]
+        for url in ["https://energia.firewrks.net/offerteEE/offerte/" + url.split()[0].strip("`")]
+    ]
+    assert esempi
+    assert all(".json" in url for url in esempi)
 
 
 def test_metadati_datasette_pubblicano_tabelle_decisionali() -> None:
